@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Baklava United FC — Özel Fantasy Futbol Ligi</title>
+  <meta name="description" content="Baklava United FC: 25 futbolcudan yedisini seç, kaptanını belirle ve arkadaşlarınla sezon boyunca yarış. Android ve iPhone için indir.">
+  <meta name="theme-color" content="#07100B">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Baklava United FC — Özel Fantasy Futbol Ligi">
+  <meta property="og:description" content="Bir Takım. Yedi Seçim. Tek Şampiyon. Özel davetli fantasy futbol ligi.">
+  <meta property="og:locale" content="tr_TR">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/icon.png">
+  <link rel="stylesheet" href="styles.css">
+  <script src="config.js"></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#icerik">İçeriğe geç</a>
+
+  <svg class="svg-sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 19h16"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 10 4.5-2 8-5 8-10V6l-8-3Z"/></symbol>
+    <symbol id="i-shield-check" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 10 4.5-2 8-5 8-10V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4ZM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 5h4M11 18h2"/></symbol>
+  </svg>
+
+  <header class="site-header" data-header>
+    <div class="container header-inner">
+      <a class="brand" href="#anasayfa" aria-label="Baklava United FC ana sayfa">
+        <img src="assets/icon.png" alt="" width="46" height="46">
+        <span class="brand-text">
+          <strong>Baklava United FC</strong>
+          <small>Özel Fantasy Ligi</small>
+        </span>
+      </a>
+
+      <button class="menu-toggle" type="button" aria-label="Menüyü aç" aria-expanded="false" aria-controls="ana-menu" data-menu-toggle>
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+
+      <nav class="main-nav" id="ana-menu" aria-label="Ana menü" data-nav>
+        <a href="#nasil-calisir">Nasıl Çalışır</a>
+        <a href="#ozellikler">Özellikler</a>
+        <a href="#puanlama">Puanlama</a>
+        <a href="#sss">SSS</a>
+        <a class="btn btn-small btn-primary" href="#indir">İndir</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="icerik" tabindex="-1">
+    <section class="hero" id="anasayfa">
+      <div class="hero-glow hero-glow-one" aria-hidden="true"></div>
+      <div class="hero-glow hero-glow-two" aria-hidden="true"></div>
+
+      <div class="container hero-grid">
+        <div class="hero-copy reveal">
+          <p class="overline">Özel fantasy ligi <span aria-hidden="true">·</span> Kuruluş 2026</p>
+          <h1>BAKLAVA<br><span>UNITED FC</span></h1>
+          <div class="hero-divider" aria-hidden="true"><i></i><b></b><i></i></div>
+          <p class="tagline">Bir Takım. Yedi Seçim. Tek Şampiyon.</p>
+          <p class="lead">
+            Her Cuma sahada, her hafta zirvede. 25 futbolcudan yedisini seç, kaptanını belirle
+            ve arkadaşlarınla sezon boyunca yarış.
+          </p>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#indir">
+              <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><use href="#i-download"/></svg>
+              Uygulamayı İndir
+            </a>
+            <a class="btn btn-outline" href="#nasil-calisir">Nasıl Oynanır?</a>
+          </div>
+
+          <p class="invite-note">
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><use href="#i-shield"/></svg>
+            Lig yalnızca davetli üyelere açıktır. Kayıt için size özel davet kodu gerekir.
+          </p>
+        </div>
+
+        <div class="hero-visual reveal" role="img" aria-label="Uygulama ekranı örneği: kadro son tarihi kartı, sahada yedi futbolcu, kaptan işareti ve haftanın maçı.">
+          <div class="phone-glow" aria-hidden="true"></div>
+          <div class="phone" aria-hidden="true">
+            <div class="phone-speaker" aria-hidden="true"></div>
+            <div class="app-screen">
+              <div class="app-top">
+                <img src="assets/icon.png" alt="" width="34" height="34">
+                <div class="app-top-text">
+                  <span>BAKLAVA UNITED FC</span>
+                  <strong>İyi akşamlar, Kaptan</strong>
+                </div>
+                <span class="app-bell">
+                  <svg viewBox="0 0 24 24" width="14" height="14"><use href="#i-bell"/></svg>
+                  <b>3</b>
+                </span>
+              </div>
+
+              <div class="app-card deadline-card">
+                <span class="app-label">KADRO SON TARİHİ</span>
+                <strong>Perşembe 15.00</strong>
+                <div class="deadline-bar"><i></i></div>
+                <small>Kadronu kilitlemene 2 gün 14 saat</small>
+              </div>
+
+              <div class="app-section-head">
+                <span>Kadrom</span>
+                <em>7 / 7 seçildi</em>
+              </div>
+
+              <div class="pitch">
+                <span class="pitch-circle" aria-hidden="true"></span>
+                <span class="pitch-box" aria-hidden="true"></span>
+                <span class="pitch-goal" aria-hidden="true"></span>
+
+                <div class="player p-fwd">
+                  <span class="shirt">9</span><em>Cihat</em>
+                </div>
+                <div class="player p-mid p-mid-left">
+                  <span class="shirt">8</span><em>Doğukan</em>
+                </div>
+                <div class="player p-mid p-mid-right is-captain">
+                  <span class="shirt">10</span><b class="captain-badge">K</b><em>Arda</em>
+                </div>
+                <div class="player p-def p-def-left">
+                  <span class="shirt">4</span><em>Hasan Ç.</em>
+                </div>
+                <div class="player p-def p-def-center">
+                  <span class="shirt">5</span><em>Emre E.</em>
+                </div>
+                <div class="player p-def p-def-right">
+                  <span class="shirt">2</span><em>Furkan</em>
+                </div>
+                <div class="player p-gk">
+                  <span class="shirt">1</span><em>Mehmet Can</em>
+                </div>
+              </div>
+
+              <div class="app-card next-match">
+                <span class="app-label">HAFTANIN MAÇI</span>
+                <div class="match-row">
+                  <span>Baklava United</span>
+                  <b>vs</b>
+                  <span>Rakip Takım</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="float-card float-points" aria-hidden="true">
+            <span>HAFTALIK PUAN</span>
+            <strong>68,5</strong>
+            <small>Haftanın 2.'si</small>
+          </div>
+          <div class="float-card float-captain" aria-hidden="true">
+            <span>KAPTAN</span>
+            <strong>1,5x</strong>
+            <small>Puan çarpanı</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="container">
+        <dl class="stats-band reveal">
+          <div><dt>25</dt><dd>Futbolcu</dd></div>
+          <div><dt>7</dt><dd>Seçim</dd></div>
+          <div><dt>1</dt><dd>Kaptan</dd></div>
+          <div><dt>1,5x</dt><dd>Kaptan Puanı</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="section" id="nasil-calisir">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="overline">Nasıl oynanır</p>
+          <h2>Üç adımda sahaya çık.</h2>
+          <p class="section-lead">Karmaşık bütçeler, transfer pazarlıkları veya uzun kurulum yok. Sadece doğru seçimler ve doğru kaptan.</p>
+        </div>
+
+        <ol class="steps">
+          <li class="step-card reveal">
+            <span class="step-number">01</span>
+            <div class="step-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><use href="#i-users"/></svg>
+            </div>
+            <h3>Davet kodunla katıl</h3>
+            <p>Lig 25 arkadaşla sınırlı. Sana verilen davet koduyla hesabını oluştur ve lige katıl.</p>
+          </li>
+          <li class="step-card reveal">
+            <span class="step-number">02</span>
+            <div class="step-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M20 7 12 3 4 7l8 4 8-4ZM4 7v6l8 4 8-4V7M12 11v6"/></svg>
+            </div>
+            <h3>Yedini seç, kaptanını belirle</h3>
+            <p>25 futbolcudan 7'sini seç, içlerinden birini kaptan yap. Kadronu Perşembe 15.00'ye kadar düzenleyebilirsin.</p>
+          </li>
+          <li class="step-card reveal">
+            <span class="step-number">03</span>
+            <div class="step-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><use href="#i-trophy"/></svg>
+            </div>
+            <h3>Puanları takip et, zirveye oyna</h3>
+            <p>Maç sonuçları onaylandıkça puanlar otomatik hesaplanır. Sıralamanı, haftalık ödülleri ve rakip kadroları gör.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="ozellikler">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="overline">Özellikler</p>
+          <h2>Lig için gereken her şey.</h2>
+          <p class="section-lead">Kadrondan sıralamaya, ödüllerden bildirimlere kadar tüm oyun tek uygulamada.</p>
+        </div>
+
+        <div class="features-grid">
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><use href="#i-shield-check"/></svg>
+            </div>
+            <h3>Gizli kadrolar</h3>
+            <p>Kadro kilidi uygulanana kadar rakiplerin seçimleri gizli kalır. Kilit anında tamamlanmış tüm kadrolar aynı anda görünür olur.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h.01M12 19h.01M16 19h.01"/></svg>
+            </div>
+            <h3>Otomatik puanlama</h3>
+            <p>Gol, asist ve galibiyet puanları sunucuda hesaplanır. Kaptanının puanı 1,5 katına çıkar; herkes aynı formülü kullanır.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><use href="#i-trophy"/></svg>
+            </div>
+            <h3>Haftalık ödüller</h3>
+            <p>Haftanın şampiyonu, en iyi fantasy yöneticisi, golcüsü, kaptanı ve en çok seçilen futbolcusu ödüllendirilir.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+            </div>
+            <h3>Sezon sıralaması</h3>
+            <p>Haftalık ve sezonluk liderlik tablosu tek ekranda. Eşit puana sahip yöneticiler aynı sırayı paylaşır.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><use href="#i-bell"/></svg>
+            </div>
+            <h3>Anlık bildirimler</h3>
+            <p>Kadro son tarihi, maç sonuçları, ödüller ve lig duyuruları için bildirim al. İzin tamamen senin elinde.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><use href="#i-users"/></svg>
+            </div>
+            <h3>Davetli özel lig</h3>
+            <p>25 menajer, 25 futbolcu, tek şampiyonluk. Lig yalnızca davetli arkadaş grubuna açık; her hesap bir futbolcu profiliyle eşleşir.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="puanlama">
+      <div class="container scoring-grid">
+        <div class="scoring-copy reveal">
+          <p class="overline">Puanlama</p>
+          <h2>Puanlar sahada belirlenir.</h2>
+          <p class="section-lead">
+            Kural tek: doğru futbolcular ve doğru kaptan. Puanlama her hafta aynı formülle,
+            maç istatistikleri onaylandıktan sonra hesaplanır.
+          </p>
+
+          <div class="score-rules">
+            <div class="score-rule">
+              <span>Kazanan takımda oynama</span>
+              <strong>+4</strong>
+            </div>
+            <div class="score-rule">
+              <span>Gol</span>
+              <strong>+3</strong>
+            </div>
+            <div class="score-rule">
+              <span>Asist</span>
+              <strong>+2</strong>
+            </div>
+            <div class="score-rule score-rule-gold">
+              <span>Kaptan çarpanı</span>
+              <strong>1,5x</strong>
+            </div>
+          </div>
+
+          <p class="scoring-note">
+            Beraberlikte galibiyet bonusu verilmez. Oynamayan oyuncu sıfır puan alır.
+            Kadrosunu tamamlamayan yönetici o hafta puan kazanamaz.
+          </p>
+        </div>
+
+        <div class="score-example reveal">
+          <div class="example-top">
+            <span class="app-label">PUAN FORMÜLÜ</span>
+            <h3>Temel puan × Kaptan çarpanı</h3>
+          </div>
+
+          <div class="example-formula">
+            <span>Galibiyet</span>
+            <b>4</b>
+            <i>+</i>
+            <span>Gol × 3</span>
+            <b>3</b>
+            <i>+</i>
+            <span>Asist × 2</span>
+            <b>2</b>
+          </div>
+
+          <div class="example-card">
+            <div class="example-card-head">
+              <span>ÖRNEK</span>
+              <strong>Kaptan 10 numara</strong>
+            </div>
+            <p>Kazanan takımda oynadı, 1 gol attı ve 1 asist yaptı.</p>
+            <div class="example-line">
+              <span>Temel puan</span>
+              <strong>4 + 3 + 2 = 9</strong>
+            </div>
+            <div class="example-line example-line-total">
+              <span>Kaptan çarpanı</span>
+              <strong>9 × 1,5 = 13,5</strong>
+            </div>
+            <small>Kaptan olmayan aynı futbolcu 9 puan kazanırdı.</small>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="download" id="indir">
+      <div class="download-glow" aria-hidden="true"></div>
+      <div class="container">
+        <div class="section-head section-head-center reveal">
+          <p class="overline">İndir</p>
+          <h2>Sahaya çıkma vakti.</h2>
+          <p class="section-lead">
+            Baklava United FC'yi telefonuna indir, davet kodunla gir ve kadronu kur.
+            Uygulama mağazalarda değil; bu sayfadaki bağlantılardan indirilir.
+          </p>
+        </div>
+
+        <div class="platform-grid">
+          <article class="platform-card reveal">
+            <div class="platform-head">
+              <div class="platform-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><use href="#i-phone"/></svg>
+              </div>
+              <div>
+                <span class="platform-badge">Android</span>
+                <h3>Android için indir</h3>
+              </div>
+              <span class="platform-status" data-status="android">Hazırlanıyor</span>
+            </div>
+            <p>Doğrudan APK dosyasını indir. Mağaza hesabı gerekmez.</p>
+            <a class="btn btn-primary btn-block" data-download="android" role="link" aria-disabled="true" tabindex="-1">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><use href="#i-download"/></svg>
+              <span>Android için İndir</span>
+            </a>
+            <small class="platform-note" data-note="android">İndirme bağlantısı hazır olduğunda burada açılacak.</small>
+          </article>
+
+          <article class="platform-card reveal">
+            <div class="platform-head">
+              <div class="platform-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><use href="#i-phone"/></svg>
+              </div>
+              <div>
+                <span class="platform-badge">iPhone</span>
+                <h3>iPhone için indir</h3>
+              </div>
+              <span class="platform-status" data-status="ios">Hazırlanıyor</span>
+            </div>
+            <p>TestFlight veya iOS dağıtım bağlantısı ile telefonuna kur.</p>
+            <a class="btn btn-primary btn-block" data-download="ios" role="link" aria-disabled="true" tabindex="-1">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><use href="#i-download"/></svg>
+              <span>iPhone için İndir</span>
+            </a>
+            <small class="platform-note" data-note="ios">iOS bağlantısı hazır olduğunda burada açılacak.</small>
+          </article>
+        </div>
+
+        <div class="download-foot reveal">
+          <p class="invite-banner">
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><use href="#i-shield"/></svg>
+            Uygulamayı indirmek tek başına yeterli değildir. Lige katılmak için davet kodu gerekir.
+          </p>
+          <a class="text-link" href="#" data-web-link hidden>Tarayıcıda açmayı dene <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="sss">
+      <div class="container faq-grid">
+        <div class="section-head reveal">
+          <p class="overline">Sık sorulan sorular</p>
+          <h2>Merak edilenler.</h2>
+          <p class="section-lead">Kısa yanıtlar; ayrıntılı tüm kurallar uygulamanın içindeki Yardım ve Kurallar ekranında.</p>
+        </div>
+
+        <div class="faq-list reveal">
+          <details>
+            <summary>Baklava United FC nedir?</summary>
+            <p>25 arkadaşın oynadığı özel bir fantasy futbol ligi. Her hafta 25 gerçek futbolcudan 7'sini seçersin, puanlar maç performansına göre hesaplanır. Lig sadece puan ve rekabet üzerinedir.</p>
+          </details>
+          <details>
+            <summary>Nasıl katılabilirim?</summary>
+            <p>Lig davetlidir. Bir üyeden davet kodu al, uygulamada “Davet Kodu ile Kayıt Ol” ekranından hesabını oluştur. Her hesap bir futbolcu profiliyle eşleşir.</p>
+          </details>
+          <details>
+            <summary>Kadromu ne zaman değiştirebilirim?</summary>
+            <p>Her hafta Perşembe 15.00'ye (Helsinki saati) kadar kadronu düzenleyebilir, futbolcu ve kaptan değişikliği yapabilirsin. Süre dolunca kadron kilitlenir; eksik kadrolar otomatik tamamlanmaz.</p>
+          </details>
+          <details>
+            <summary>Puanlar nasıl hesaplanır?</summary>
+            <p>Kazanan takımda oynayan futbolcu +4, her gol +3, her asist +2 puan kazandırır. Kaptanın temel puanı 1,5 ile çarpılır. Beraberlikte galibiyet bonusu verilmez; oynamayan oyuncu sıfır puan alır.</p>
+          </details>
+          <details>
+            <summary>Rakiplerimin kadrosunu ne zaman görürüm?</summary>
+            <p>Kadro kilidi uygulanana kadar yalnızca kendi kadronu görürsün. Perşembe 15.00'te kilit uygulandığında tamamlanmış tüm kadrolar aynı anda görünür olur.</p>
+          </details>
+          <details>
+            <summary>Uygulama nereden indirilir?</summary>
+            <p>Bu sayfanın “İndir” bölümündeki Android veya iPhone bağlantısını kullanabilirsin. Bağlantılar hazır olduğunda bu sayfada yayınlanır; mağazalarda arama yapmana gerek yoktur.</p>
+          </details>
+          <details>
+            <summary>Hesabımı nasıl silerim?</summary>
+            <p>Profilim ekranındaki “Hesabımı Sil” bölümünden şifreni ve onay metnini girerek hesabını kalıcı olarak silebilirsin. Davetli ve devre dışı hesaplar da aynı formu kendi ekranında görür.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="assets/icon.png" alt="" width="52" height="52">
+        <div>
+          <strong>BAKLAVA UNITED FC</strong>
+          <span>Bir Takım. Yedi Seçim. Tek Şampiyon.</span>
+        </div>
+      </div>
+      <nav class="footer-nav" aria-label="Alt menü">
+        <a href="#nasil-calisir">Nasıl Çalışır</a>
+        <a href="#ozellikler">Özellikler</a>
+        <a href="#puanlama">Puanlama</a>
+        <a href="#indir">İndir</a>
+        <a href="#sss">SSS</a>
+      </nav>
+      <div class="footer-meta">
+        <span>© <span data-year>2026</span> Baklava United FC</span>
+        <span>Özel davetli lig · Bahis veya para ödülü yoktur</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
