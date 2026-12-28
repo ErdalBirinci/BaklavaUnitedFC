@@ -1,0 +1,96 @@
+{
+  "expo": {
+    "name": "Baklava United FC",
+    "slug": "baklava-united-fc",
+    "scheme": "baklavaunited",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0B110D",
+    "primaryColor": "#D8B45A",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.baklavaunited.fc",
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIBackgroundModes": [
+          "remote-notification"
+        ],
+        "CFBundleDisplayName": "Baklava United FC",
+        "CFBundleDevelopmentRegion": "tr"
+      }
+    },
+    "android": {
+      "package": "com.baklavaunited.fc",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0B110D",
+        "monochromeImage": "./assets/monochrome-icon.png"
+      },
+            "predictiveBackGestureEnabled": true
+,
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png",
+      "name": "Baklava United FC",
+      "shortName": "Baklava United",
+      "themeColor": "#0B110D",
+      "backgroundColor": "#0B110D"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-image",
+      "expo-font",
+      "expo-status-bar",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0B110D",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 236,
+          "resizeMode": "contain",
+          "dark": {
+            "backgroundColor": "#0B110D",
+            "image": "./assets/splash-icon.png"
+          }
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/monochrome-icon.png",
+          "color": "#D8B45A",
+          "defaultChannel": "default"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Baklava United FC, profil fotoğrafını seçebilmen için fotoğraflarına erişmek istiyor."
+        }
+      ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "a63357e9-073b-4439-979a-b9ea1b132bb4"
+      }
+    },
+    "owner": "codeforwhat"
+  }
+}

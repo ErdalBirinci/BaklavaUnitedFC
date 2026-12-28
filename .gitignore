@@ -1,0 +1,46 @@
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+/ios
+/android
+freebuff-*.apk
+*.aab
+*.ipa
+landing/downloads/*.apk
+
+# Metro / tests
+.metro-health-check*
+coverage/
+
+# Local env and secrets — never commit service role keys
+.env
+.env.*
+!.env.example
+!.env.local.example
+supabase/.temp/
+supabase/.branches/
+
+# OS / debug
+.DS_Store
+Thumbs.db
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+*.tsbuildinfo
+
+# Local tooling metadata
+.freebuff/

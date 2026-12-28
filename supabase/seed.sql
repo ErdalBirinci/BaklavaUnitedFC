@@ -1,0 +1,4 @@
+-- Local seed file.
+-- League, season, scoring rule and 25 player slots are created by migrations.
+-- Run `npm run seed:local` to create the initial administrator and optional local demo accounts
+-- through real Auth and RPC calls. Hosted production only needs `npm run bootstrap:admin`.

@@ -1,0 +1,9 @@
+{
+  "entrypoint": "landing-worker.mjs",
+  "compatibilityDate": "2026-12-28",
+  "modules": [
+    { "name": "landing-worker.mjs", "type": "esm", "path": "scripts/landing-worker.mjs" }
+  ],
+  "assetsDirectory": "dist/landing",
+  "spa": false
+}
