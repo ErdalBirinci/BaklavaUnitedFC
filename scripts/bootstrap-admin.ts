@@ -109,7 +109,7 @@ async function main() {
   console.log(`  E-posta    : ${email}`);
   console.log(`  Ad Soyad   : ${result?.full_name ?? fullName}`);
   console.log(`  Eşleşen futbolcu kimliği: ${result?.player_id ?? '—'}`);
-  console.log('\nŞimdi mobil uygulamada bu hesapla giriş yapabilir ve Yönetim Paneli’nden diğer 24 üyeyi davet edebilirsin.');
+  console.log('\nŞimdi mobil uygulamada bu yöneticinin giriş koduyla giriş yapabilirsin. Kullanıcılar → Kodlar ekranından tüm oyuncuların giriş kodlarını görebilir ve paylaşabilirsin.');
   console.log('Şifreyi bu terminal çıktısında saklamayın; güvenli bir parola yöneticisinde tutun.\n');
 }
 

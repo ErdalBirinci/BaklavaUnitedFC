@@ -8,16 +8,16 @@ The app is **not published on Google Play or the App Store**. It is distributed 
 
 ## What is included
 
-- Invite-only registration (26 player profiles / 25 managers). Each account is linked 1:1 to a real player profile.
+- Code-only login with one persistent 10-character login code per player (26 players and the admin's linked player). Codes live in `public.login_codes`, are visible and copyable in the admin Users screen, and are exchanged for a Supabase session by the `code-login` Edge Function. The session stays on the device, so the code is not asked again. Each account is linked 1:1 to a real player profile.
 - 7-player squads with 1 captain (1.5x multiplier). Any mix of positions is allowed; positions are visual only.
 - Roster deadline every **Thursday 15:00:00 Europe/Helsinki**, calculated on the server and mirrored in the client. Incomplete squads score 0; there is no auto-fill. Admin can reopen the window only with a written reason, and every reopen is audited.
 - Hidden rival squads and snapshots until lock; revealed teams after lock (complete, locked snapshots only).
 - Weekly official squads and scores: the admin assigns every player to Team A or Team B and enters the match score from the Resmi Kadrolar screen. Active members see the official lineups and score in the Resmi Kadrolar section even before approval; goals, assists and fantasy points stay hidden until the match is approved. Re-saving keeps goals/assists for players who stay on the same side when they still fit the score, and every save is audited.
 - Admin match and player-stat entry, approval, immutable versioned snapshots, automatic scoring, recalculation with retained history, shared-rank leaderboards, weekly awards.
 - Turkish in-app notifications and Expo push delivery (queued in the database and sent by a service-role-only Edge Function).
-- Permanent in-app account deletion with password + typed confirmation, available to managers, admins and invited/deactivated accounts.
+- Permanent in-app account deletion with password + typed confirmation, available to managers, admins and deactivated accounts.
 - Static Turkish landing page (`landing/`) with league introduction, features, scoring rules, FAQ and direct download buttons powered by `landing/config.js`.
-- 14-module admin panel: dashboard, users/invitations, players, matches, official lineups, stats entry, approval, fantasy squads, scoring, weekly leaderboard, seasons, notifications, audit log, settings.
+- 14-module admin panel: dashboard, users/login codes, players, matches, official lineups, stats entry, approval, fantasy squads, scoring, weekly leaderboard, seasons, notifications, audit log, settings.
 - Programmatic SVG brand assets and a reusable crest component.
 
 ### Scoring rule (single source of truth: `calculate_fantasy_points`)
@@ -43,7 +43,7 @@ Draws give no win bonus; non-participants and cancelled matches score 0; equal t
 
 ```
 app/                    Expo Router screens
-  (auth)/               welcome, login, invite registration, password reset, deactivated
+  (auth)/               welcome, code login, deactivated
   (tabs)/               home, my team, standings, match center, more
   admin/                14 admin screens + admin layout guard
   oyuncular/            player list and player detail
@@ -54,9 +54,10 @@ context/                AuthContext, NotificationContext
 lib/                    Supabase client, types, scoring mirror, date helpers, theme
 hooks/                  useQuery
 supabase/
-  migrations/           13 ordered SQL migrations (schema -> RLS -> views -> fixes -> account deletion -> official weekly lineups)
+  migrations/           16 ordered SQL migrations (schema -> RLS -> views -> fixes -> account deletion -> official weekly lineups -> 26-player pool -> login codes)
   seed.sql              baseline league, season, 26 placeholder players
   functions/send-push/  Expo Push delivery Edge Function
+  functions/code-login/ Exchanges a player login code for a Supabase session token hash
   config.jsonc          local Supabase CLI configuration
 scripts/                brand assets, bootstrap admin, local demo seed, landing preview server
 tests/unit/             scoring and date tests
@@ -71,7 +72,7 @@ tests/db/               12 end-to-end database acceptance/security tests
 - The service role key is never used by the mobile app. It is only in local/server scripts and Supabase server-side environments.
 - All admin actions are written to `audit_logs`.
 - `delete_my_account` is a `SECURITY DEFINER` RPC that verifies the current password and typed confirmation before deleting the auth account and scrubbing personal data from historical scoring JSON and audit text.
-- `20261228000900`, `000010` and `000011` fix issues found by the real-database tests and live app checks: revealed view visibility, player analytics visibility, exact decimal points in the weekly notification, and `get_home_dashboard` type/record errors. `20261228001200` adds permanent account deletion. `20261228001300` adds the official weekly lineups: `admin_save_official_lineup` (admin only, lock-gated, audited) and `get_official_week_squads` (active members only, publishes lineups and score before approval without goals/assists).
+- `20261228000900`, `000010` and `000011` fix issues found by the real-database tests and live app checks: revealed view visibility, player analytics visibility, exact decimal points in the weekly notification, and `get_home_dashboard` type/record errors. `20261228001200` adds permanent account deletion. `20261228001300` adds the official weekly lineups: `admin_save_official_lineup` (admin only, lock-gated, audited) and `get_official_week_squads` (active members only, publishes lineups and score before approval without goals/assists). `20261229000100` and `20261229000200` raise the player pool to 26 players; `20261229000300` adds `login_codes`, per-player code generation and `admin_generate_login_codes`. The `code-login` Edge Function validates the code on the server and returns a one-time session token hash; the service role key never reaches the client.
 
 ## Prerequisites
 
@@ -103,7 +104,7 @@ SUPABASE_DB_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres
 
 Only `EXPO_PUBLIC_*` values are bundled into the app. **Never** put `SUPABASE_SERVICE_ROLE_KEY` or `SUPABASE_DB_URL` in an `EXPO_PUBLIC_*` variable.
 
-`npm run seed:local` is for local development only and prints demo accounts (password `Baklava!2026`): `admin@baklava.test` and `manager1@baklava.test` ... `manager4@baklava.test`. The seed creates balanced demo squads (1 GK, 3 DEF, 2 MID, 1 FWD) and a demo match for the next Friday.
+`npm run seed:local` is for local development only and creates demo auth users directly (password `Baklava!2026`): `admin@baklava.test` and `manager1@baklava.test` ... `manager4@baklava.test`. The app no longer has an email/password login screen; these demo users are backend fixtures. To sign in locally, use a player's login code from `public.login_codes` (also visible in the admin Users screen). The seed creates balanced demo squads (1 GK, 3 DEF, 2 MID, 1 FWD) and a demo match for the next Friday.
 
 ### Scripts
 
@@ -118,6 +119,7 @@ Only `EXPO_PUBLIC_*` values are bundled into the app. **Never** put `SUPABASE_SE
 | `npm run test:db` | Real-database acceptance and security tests against local Supabase |
 | `npm run test:all` | Unit + database tests |
 | `npm run functions:deploy` | Deploy `send-push` Edge Function (hosted project linked) |
+| `npx --yes supabase@3.8.0 functions deploy code-login --no-verify-jwt` | Deploy the code-login Edge Function (hosted project linked) |
 | `npm run build:preview:android` / `:ios` | EAS internal preview build |
 | `npm run build:production:android` / `:ios` | EAS production build (Android AAB / iOS release) |
 | `npm run assets` | Regenerate icons/splash/favicon from `scripts/brand-assets.mjs` |
@@ -134,7 +136,7 @@ npm run test:db     # requires local Supabase running + db reset applied
 
 `tests/db` runs real SQL against local Supabase with 5 temporary auth users (admin + 3 managers + 1 invited account) and cleans up after itself. It covers:
 - anon access denied; unauthorized direct writes and RPC attempts blocked
-- invitation, role management and audit log; last admin cannot be demoted
+- legacy invitation RPCs, role management and audit log; last admin cannot be demoted
 - match creation, squad validation, duplicate picks across managers allowed, pre-lock privacy
 - lock, immutable snapshots, simultaneous reveal, locked-team protection
 - admin reopen with reason, audit entry and second snapshot version
@@ -145,7 +147,7 @@ npm run test:db     # requires local Supabase running + db reset applied
 
 ## Account deletion
 
-Users delete their account inside the app at **Profilim -> Hesabımı Sil**; invited accounts see the same form on the invitation screen, and deactivated accounts see it on the deactivated screen. The form requires the current password and the typed phrase `HESABIMI SIL` (Turkish lowercase and `SİL` input are normalized).
+Users delete their account inside the app at **Profilim -> Hesabımı Sil**; deactivated accounts see the same form on the deactivated screen. The form requires the current password and the typed phrase `HESABIMI SIL` (Turkish lowercase and `SİL` input are normalized).
 
 The flow is split into a preflight and the final deletion:
 
@@ -157,7 +159,7 @@ The flow is split into a preflight and the final deletion:
 - It deletes audit log entries tied to the user (own actions, profile-target entries, entries containing their user id, current email/name or previous display names used in self-service actions) and adds a generic `account.deleted` audit entry with a null actor.
 - It keeps the real football player profile, player performance statistics and other members' records intact.
 - It blocks the sole admin only while other active members exist; the admin must promote another admin first (if the admin is the only active member, deletion is allowed).
-- `AuthContext.signOut` clears the cached profile (`baklava:profile:<id>`), the query cache (`baklava:cache:v1:*`), push token and pending invite from device storage, and forces a local Supabase sign-out if the server call fails after deletion.
+- `AuthContext.signOut` clears the cached profile (`baklava:profile:<id>`), the query cache (`baklava:cache:v1:*`) and push token from device storage, and forces a local Supabase sign-out if the server call fails after deletion.
 
 The operation is irreversible. League members should be told about this deletion path, the data removed and the limited league records that remain (a generic deletion audit entry, football player statistics and other members' results).
 
@@ -175,10 +177,11 @@ npx --yes supabase@3.8.0 db push
 
 `db push` applies all migrations and seeds the baseline league/season/26 placeholder players. The hosted database needs the `pg_cron`, `pg_net` and `vault` extensions; the migration enables them and degrades safely with a notice if unavailable.
 
-4. Deploy the push Edge Function. It checks for the service role key itself; disable the gateway JWT check so pg_net's service-role call works with either key format:
+4. Deploy both Edge Functions. `send-push` checks for the service role key itself; disable the gateway JWT check so pg_net's service-role call works with either key format. `code-login` also runs with `--no-verify-jwt` because users call it before they have a session:
 
 ```bash
 npx --yes supabase@3.8.0 functions deploy send-push --no-verify-jwt
+npx --yes supabase@3.8.0 functions deploy code-login --no-verify-jwt
 ```
 
 5. Add Vault secrets used by `_dispatch_push_notifications()` (run once in the SQL editor):
@@ -200,13 +203,16 @@ Until the Vault secrets exist, push dispatch is skipped safely. Edge Functions r
 npm run bootstrap:admin -- admin@example.com "StrongPassword123!" "Ad Soyad"
 ```
 
-or set `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` in `.env`. The admin can then rename the 26 placeholder players with real names, create matches, generate invite links/codes for the 25 managers, and enter/approve stats.
+or set `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` in `.env`. The admin can then rename the 26 placeholder players with real names, create matches, view and copy every player's login code in **Kullanıcılar → Kodlar**, generate missing codes, and enter/approve stats. Sign in with the admin player's login code from that list.
 
-7. Verify the cron jobs and a real push on a physical device. Local Supabase in this project intentionally excludes `edge-runtime` and `mailpit`, so `send-push` and email delivery cannot be fully exercised locally.
+7. Verify the cron jobs and a real push on a physical device. Local Supabase in this project intentionally excludes `edge-runtime`, so `send-push` and `code-login` cannot be fully exercised locally; test both on the hosted project.
 
 ### Authentication notes
 
-- Registration is invite-only (`join_with_invitation`). Hosted Auth should keep email confirmation enabled so invited users verify their address before signing in. Password reset uses the Auth recovery flow (`sifre-sifirla`).
+- The app uses code-only login. Each player has one persistent 10-character code in `public.login_codes`; the admin sees and copies all codes in **Kullanıcılar → Kodlar**. `admin_generate_login_codes` creates any missing codes, and new players automatically get a code from a database trigger.
+- On first login with a code, the `code-login` Edge Function (service role, server-side only) finds the player, creates the auth user/profile/league membership when needed, and returns a one-time magic-link token hash. The client verifies it with `verifyOtp` and keeps the Supabase session in AsyncStorage, so the code is not asked again on that device.
+- Deploy `code-login` with `--no-verify-jwt`: callers have no Supabase session yet, and the function validates the code itself. It never returns the service role key.
+- Legacy email/password registration, password reset and invitation screens were removed from the app. Legacy invitation RPCs remain in the database for compatibility and tests, but they are not part of the user flow.
 - The mobile app never uses the service role key.
 - If you use Supabase's new publishable key format, use it for `EXPO_PUBLIC_SUPABASE_ANON_KEY`; keep the legacy service role secret only in server environments and Vault.
 
@@ -302,38 +308,38 @@ npm run build:production:ios
 
 ### Direct distribution checklist
 
-- [x] In-app permanent account deletion path: implemented in `Profilim -> Hesabımı Sil` and on the invitation/deactivated screens using `AccountDeletionCard` + `verify_account_deletion` / `delete_my_account` RPCs. Requires password + typed confirmation; validates before touching the avatar, clears profile, teams, scores, notifications, push tokens, avatar objects, device profile cache and query cache, and removes name/email/old-name audit history. Local DB tests verify the RPCs and data scrubbing.
+- [x] In-app permanent account deletion path: implemented in `Profilim -> Hesabımı Sil` and on the deactivated screen using `AccountDeletionCard` + `verify_account_deletion` / `delete_my_account` RPCs. Requires password + typed confirmation; validates before touching the avatar, clears profile, teams, scores, notifications, push tokens, avatar objects, device profile cache and query cache, and removes name/email/old-name audit history. Local DB tests verify the RPCs and data scrubbing.
 - [x] Static Turkish landing page (`landing/`) with responsive layout, app preview mockup, features, scoring rules, FAQ and direct download cards.
 - [ ] Set real `androidUrl` and `iosUrl` in `landing/config.js` after the first APK and iPhone builds exist.
 - [ ] Host the landing page on a public domain or static host and confirm the page and both download links open on real phones.
 - [ ] Hosted Supabase project, migrations applied, Edge Function deployed, Vault secrets set, cron jobs verified
-- [ ] Hosted first admin bootstrapped, 26 real players renamed, invitations sent, real deadline tested
+- [ ] Hosted first admin bootstrapped, 26 real players renamed, login codes generated and shared, real deadline tested
 - [ ] Real-device push test (lock reminder, result, award, admin announcement)
 - [ ] In-app `Yardım ve Kurallar` reflects final league rules and contact address
 - [ ] Hosted smoke test of account deletion with a throwaway account: confirm sign-in fails afterwards, avatar files are gone from Storage, no name/email remains in leaderboards/awards/audit text, and the remaining leaderboard ranks are correct.
-- [ ] Verify the deletion form on native Android and iOS builds for manager, invited, deactivated and sole-admin accounts, and confirm no profile/query cache remains in device storage after deletion.
+- [ ] Verify the deletion form on native Android and iOS builds for manager, deactivated and sole-admin accounts, and confirm no profile/query cache remains in device storage after deletion.
 - [ ] Android APK installs cleanly on a real device (allow unknown sources) and iPhone link opens TestFlight/internal distribution correctly.
 
 ## Production checklist
 
 1. `npm run typecheck`, `npm run test:unit`, `npm run test:db` all pass.
 2. Hosted `db push` succeeds; verify `select * from cron.job where jobname like 'baklava-%';`.
-3. Deploy `send-push` with `--no-verify-jwt`; set Vault `project_url` and `service_role_key`.
+3. Deploy `send-push` and `code-login` with `--no-verify-jwt`; set Vault `project_url` and `service_role_key`.
 4. Run `bootstrap:admin` once; confirm only one active admin.
-5. In the admin panel: rename the 26 players, verify season dates, create the first match, publish invite codes, and confirm the Thursday 15:00 Europe/Helsinki deadline text and countdown.
+5. Sign in with a player login code; in the admin panel rename the 26 players, verify season dates, review/share login codes in **Kullanıcılar → Kodlar**, create the first match, and confirm the Thursday 15:00 Europe/Helsinki deadline text and countdown.
 6. Confirm a completed match: stats -> approval -> published calculation -> weekly/season leaderboard -> awards -> notifications.
 7. Test recalculation and admin reopen (with reason) on a staging match; confirm audit entries and version history.
-8. Test account deletion with a disposable invited account and a disposable manager on the hosted project; verify the auth user, avatar objects and personal data are removed and leaderboards recalculate.
+8. Test account deletion with a disposable manager account on the hosted project; verify the auth user, avatar objects and personal data are removed and leaderboards recalculate.
 9. Build the Android APK and iPhone internal/TestFlight build with EAS using the hosted Supabase URL/anon key; run real-device smoke tests.
 10. Put the APK in `landing/downloads/` (or your file host), set `androidUrl` and `iosUrl` in `landing/config.js`, deploy `landing/`, and test both download buttons on real phones.
 11. Keep backups of the Supabase project, Android keystore, FCM/APNs credentials and `.env` secrets outside the repository.
 
 ## Known limitations / not verified in this workspace
 
-- No hosted Supabase project or EAS project ID exists here yet, so hosted migrations, real push delivery, email delivery, app signing and device builds could not be run or verified in this workspace.
-- The landing page download URLs are empty placeholders in `landing/config.js` until the APK and iPhone build links exist. The page was checked locally in a browser preview only; it is not deployed yet.
-- Local Supabase excludes `edge-runtime`, `mailpit`, `studio` and other excluded services; `send-push` and email flows must be verified against a hosted project.
-- Local demo accounts/password are development-only and must never be created in production.
+- Hosted database migrations, Edge Functions, real push delivery, app signing and device builds must be verified against the hosted project and a physical device when the project is deployed.
+- Local Supabase excludes `edge-runtime`, `mailpit`, `studio` and other excluded services; `send-push` and `code-login` must be verified against a hosted project.
+- Self-service account deletion still verifies the current account password. Accounts created by code-login use a random internal password and cannot use the deletion form until the deletion flow is changed to code-based confirmation; this predates the code-only login flow.
+- Local demo accounts/password are development-only and must never be created in production; the app signs in with player login codes.
 - Tests cover the database rules and scoring core; native device UI requires a physical/simulator device or EAS build, and was not visually verified in this workspace beyond a local web preview of the main, admin and profile screens.
 - The account deletion RPC and data scrubbing are covered by local database tests; hosted Storage cleanup relies on the app removing avatar files through the Storage API plus the RPC's object-record safety net, which must be smoke-tested on the hosted project.
 - Avatar cleanup is split between the Storage API and the RPC safety net: preflight runs first, but a network failure between successful preflight/storage removal and the final deletion RPC could leave the active account without its avatar; a Storage API failure after deletion could leave an orphaned physical file even though object metadata is removed. A hosted smoke test is required, and a single server-side deletion function would remove this residual window.
