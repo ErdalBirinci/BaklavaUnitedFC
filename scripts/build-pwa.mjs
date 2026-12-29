@@ -79,6 +79,28 @@ const pwaStyles = `
     </style>`;
 
 html = html.replace('</head>', `${pwaStyles}\n  </head>`);
+
+// GitHub Pages returns 404.html for deep links. The 404 page saves the requested
+// path and returns to the app base; restore that path before Expo Router starts.
+const deepLinkScript = `
+    <script id="baklava-deeplink">
+      (function () {
+        try {
+          var raw = sessionStorage.getItem('baklava-deeplink');
+          if (!raw) return;
+          sessionStorage.removeItem('baklava-deeplink');
+          var entry = JSON.parse(raw);
+          var path = typeof entry === 'string' ? entry : entry.path;
+          var at = typeof entry === 'string' ? Date.now() : entry.at;
+          var base = '${base}';
+          var onBase = location.pathname === base || location.pathname === base + '/';
+          if (typeof path !== 'string' || path.indexOf(base + '/') !== 0) return;
+          if (Math.abs(Date.now() - at) > 30000 || !onBase) return;
+          history.replaceState(null, '', path);
+        } catch (error) {}
+      })();
+    </script>`;
+html = html.replace('</head>', `${deepLinkScript}\n  </head>`);
 html = html.replace(
   '</body>',
   `  <script>
