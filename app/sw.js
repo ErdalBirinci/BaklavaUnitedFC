@@ -1,5 +1,5 @@
 /* Baklava United FC PWA service worker */
-const VERSION = 'baklava-pwa-1798512259686';
+const VERSION = 'baklava-pwa-1798512309680';
 const BASE = '/BaklavaUnitedFC/app';
 const INDEX = self.location.origin + BASE + '/index.html';
 const PRECACHE = [
@@ -11,7 +11,7 @@ const PRECACHE = [
   "/BaklavaUnitedFC/app/icons/apple-touch-icon.png",
   "/BaklavaUnitedFC/app/_expo/static/js/web/__expo-metro-runtime-a75cbb0a3bb0b930e7b6db73a09a7b53.js",
   "/BaklavaUnitedFC/app/_expo/static/js/web/__common-2b0c5bc3240505d453121c3e2ccb889f.js",
-  "/BaklavaUnitedFC/app/_expo/static/js/web/entry-ca9cdda6d0ce4082d3d6672b9bc321f3.js",
+  "/BaklavaUnitedFC/app/_expo/static/js/web/entry-87f67ca52ab405e55dfc9a4b8a34754c.js",
   "/BaklavaUnitedFC/app/favicon.ico"
 ];
 
