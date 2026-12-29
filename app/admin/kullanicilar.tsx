@@ -52,6 +52,9 @@ export default function AdminUsersScreen() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [codesBusy, setCodesBusy] = useState(false);
 
+  const players = data?.players ?? [];
+  const loginCodes = data?.loginCodes ?? [];
+
   const members = useMemo(
     () =>
       [...(data?.profiles ?? [])]
@@ -62,9 +65,9 @@ export default function AdminUsersScreen() {
 
   const codeByPlayerId = useMemo(() => {
     const map: Record<string, LoginCode> = {};
-    for (const loginCode of data?.loginCodes ?? []) map[loginCode.player_id] = loginCode;
+    for (const loginCode of loginCodes) map[loginCode.player_id] = loginCode;
     return map;
-  }, [data?.loginCodes]);
+  }, [loginCodes]);
 
   const generateMissingCodes = async () => {
     setCodesBusy(true);
@@ -171,7 +174,7 @@ export default function AdminUsersScreen() {
 
         <View style={styles.tabRow}>
           <Button title={`Üyeler (${members.length})`} variant={tab === 'members' ? 'primary' : 'secondary'} size="sm" onPress={() => setTab('members')} style={{ flex: 1 }} />
-          <Button title={`Kodlar (${data.loginCodes.length})`} variant={tab === 'codes' ? 'primary' : 'secondary'} size="sm" onPress={() => setTab('codes')} style={{ flex: 1 }} />
+          <Button title={`Kodlar (${loginCodes.length})`} variant={tab === 'codes' ? 'primary' : 'secondary'} size="sm" onPress={() => setTab('codes')} style={{ flex: 1 }} />
         </View>
 
         {tab === 'members' ? (
@@ -183,7 +186,7 @@ export default function AdminUsersScreen() {
             />
             {members.map((member) => {
               const isSelf = member.id === me?.id;
-              const player = member.player_id ? data.players.find((item) => item.id === member.player_id) : null;
+              const player = member.player_id ? players.find((item) => item.id === member.player_id) : null;
               const active = member.status === 'active';
               return (
                 <Card key={member.id} style={{ marginBottom: spacing.xs }} padding={spacing.sm}>
@@ -245,10 +248,10 @@ export default function AdminUsersScreen() {
               disabled={codesBusy}
               style={{ marginBottom: spacing.xs }}
             />
-            {data.players.length === 0 ? (
+            {players.length === 0 ? (
               <EmptyState icon="key-outline" title="Oyuncu yok" message="Giriş kodu oluşturmak için önce futbolcu ekleyin." />
             ) : (
-              data.players.map((player) => {
+              players.map((player) => {
                 const loginCode = codeByPlayerId[player.id];
                 const linkedMember = members.find((member) => member.player_id === player.id);
                 return (
