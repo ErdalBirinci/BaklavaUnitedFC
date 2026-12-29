@@ -62,7 +62,7 @@ const SECTION_CARDS: Array<{ icon: IconName; title: string; lines: string[] }> =
     title: 'Nasıl Oynanır?',
     lines: [
       '1. Davet kodunla kayıt ol ve lige katıl.',
-      '2. Her hafta 25 gerçek futbolcudan tam 7 tanesini seç.',
+      '2. Her hafta 26 gerçek futbolcudan tam 7 tanesini seç.',
       '3. Kadrondan bir futbolcuyu kaptan yap.',
       '4. Kadronu Perşembe 15:00’a (Helsinki) kadar tamamla.',
       '5. Cuma maçı sonrası yönetici istatistikleri onayladığında puanlarını, sıralamanı ve ödülleri gör.',

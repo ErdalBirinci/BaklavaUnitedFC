@@ -13,7 +13,7 @@ export const OFFICIAL_RULE: ScoringRuleValues = {
 };
 
 export const SQUAD_SIZE = 7;
-export const MAX_PLAYERS = 25;
+export const MAX_PLAYERS = 26;
 
 export interface PlayerPointInput {
   participated: boolean;

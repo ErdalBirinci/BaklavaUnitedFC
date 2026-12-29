@@ -73,7 +73,7 @@ export default function AdminOverviewScreen() {
     const statsWaiting = data.matches.filter((match) => ['rosters_locked', 'in_progress', 'stats_pending', 'pending_approval'].includes(match.status)).length;
     return [
       { key: 'users', title: 'Kullanıcı Yönetimi', subtitle: 'Üyeler, roller ve davetler', icon: 'people-outline', route: '/admin/kullanicilar', badge: pendingInvites, badgeTone: 'warning' },
-      { key: 'players', title: 'Oyuncu Yönetimi', subtitle: '25 kişilik futbolcu havuzu', icon: 'shirt-outline', route: '/admin/oyuncular' },
+      { key: 'players', title: 'Oyuncu Yönetimi', subtitle: '26 kişilik futbolcu havuzu', icon: 'shirt-outline', route: '/admin/oyuncular' },
       { key: 'matches', title: 'Haftalık Maçlar', subtitle: 'Maç oluştur, durum yönet', icon: 'calendar-outline', route: '/admin/maclar' },
       { key: 'official', title: 'Resmi Kadrolar', subtitle: 'Haftalık A/B kadrosu ve skor girişi', icon: 'clipboard-outline', route: '/admin/resmi-kadrolar' },
       { key: 'stats', title: 'İstatistik Girişi', subtitle: 'Katılım, gol, asist, skor', icon: 'create-outline', route: '/admin/istatistik', badge: statsWaiting, badgeTone: 'info' },
@@ -142,7 +142,7 @@ export default function AdminOverviewScreen() {
 
         <View style={styles.statGrid}>
           <StatTile label="Aktif Üye" value={`${activeMembers}/25`} hint={`${data.profiles.length} kayıtlı hesap`} tone="gold" icon="people-outline" style={styles.statItem} />
-          <StatTile label="Aktif Futbolcu" value={`${activePlayers}/25`} hint={`${data.players.length} toplam kayıt`} tone="green" icon="shirt-outline" style={styles.statItem} />
+          <StatTile label="Aktif Futbolcu" value={`${activePlayers}/26`} hint={`${data.players.length} toplam kayıt`} tone="green" icon="shirt-outline" style={styles.statItem} />
           <StatTile label="Bekleyen Davet" value={String(pendingInvites)} hint="Kullanılmayı bekliyor" tone="warning" icon="ticket-outline" style={styles.statItem} />
           <StatTile label="Tamamlanan Maç" value={String(completedMatches)} hint={`${data.matches.length} toplam maç`} tone="info" icon="trophy-outline" style={styles.statItem} />
         </View>

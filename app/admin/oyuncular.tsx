@@ -178,7 +178,7 @@ export default function AdminPlayersScreen() {
     Alert.alert(
       next ? 'Futbolcuyu Etkinleştir' : 'Futbolcuyu Pasife Al',
       next
-        ? `${player.full_name} yeniden aktif edilsin mi? Aktif futbolcu sayısı 25'i geçemez.`
+        ? `${player.full_name} yeniden aktif edilsin mi? Aktif futbolcu sayısı 26'yı geçemez.`
         : `${player.full_name} pasife alınsın mı? Pasif futbolcular yeni kadrolarda seçilemez; geçmiş istatistikleri ve eski kadrolardaki kayıtları korunur.`,
       [
         { text: 'Vazgeç', style: 'cancel' },
@@ -211,7 +211,7 @@ export default function AdminPlayersScreen() {
     );
   };
 
-  const header = <StackHeader title="Oyuncu Yönetimi" subtitle="25 kişilik gerçek futbolcu havuzu" fallback="/admin" />;
+  const header = <StackHeader title="Oyuncu Yönetimi" subtitle="26 kişilik gerçek futbolcu havuzu" fallback="/admin" />;
   if (!data && loading) {
     return (
       <Screen>
@@ -245,7 +245,7 @@ export default function AdminPlayersScreen() {
         <Notice
           tone="info"
           icon="shirt-outline"
-          message={`Havuzda ${activeCount} aktif futbolcu var (en fazla 25). Başlangıçtaki yer tutucu isimleri gerçek futbolcu adlarıyla değiştirin. Forma numaraları benzersizdir; pasife alınan futbolcular yeni kadrolarda seçilemez.`}
+          message={`Havuzda ${activeCount} aktif futbolcu var (en fazla 26). Başlangıçtaki yer tutucu isimleri gerçek futbolcu adlarıyla değiştirin. Forma numaraları benzersizdir; pasife alınan futbolcular yeni kadrolarda seçilemez.`}
         />
 
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: spacing.xs }}>

@@ -22,7 +22,7 @@ export default function WelcomeScreen() {
         </View>
         <Text style={styles.tagline}>Bir Takım. Yedi Seçim. Tek Şampiyon.</Text>
         <Text style={styles.description}>
-          Her Cuma sahada, her hafta zirvede. 25 futbolcudan yedisini seç, kaptanını belirle ve arkadaşlarınla sezon boyunca yarış.
+          Her Cuma sahada, her hafta zirvede. 26 futbolcudan yedisini seç, kaptanını belirle ve arkadaşlarınla sezon boyunca yarış.
         </Text>
       </View>
 
@@ -39,7 +39,7 @@ export default function WelcomeScreen() {
       </View>
 
       <View style={styles.facts}>
-        <Text style={styles.fact}>25 FUTBOLCU</Text>
+        <Text style={styles.fact}>26 FUTBOLCU</Text>
         <View style={styles.dot} />
         <Text style={styles.fact}>7 SEÇİM</Text>
         <View style={styles.dot} />
