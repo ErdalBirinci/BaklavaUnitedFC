@@ -2,13 +2,13 @@
 
 **Bir Takım. Yedi Seçim. Tek Şampiyon.**
 
-Baklava United FC is a private-league fantasy football mobile app for a fixed group of 25 friends, built with React Native + Expo Router + TypeScript and Supabase (Postgres, Auth, Edge Functions, pg_cron). The entire user interface is Turkish. Every ranking, lock, calculation and permission is enforced in the database, not in the mobile client.
+Baklava United FC is a private-league fantasy football mobile app for a fixed group of friends, built with React Native + Expo Router + TypeScript and Supabase (Postgres, Auth, Edge Functions, pg_cron). The entire user interface is Turkish. Every ranking, lock, calculation and permission is enforced in the database, not in the mobile client.
 
 The app is **not published on Google Play or the App Store**. It is distributed directly: a static landing page (`landing/`) presents the league and gives the Android (APK) and iPhone (TestFlight/iOS) download links.
 
 ## What is included
 
-- Invite-only registration (25 player profiles / 25 managers). Each account is linked 1:1 to a real player profile.
+- Invite-only registration (26 player profiles / 25 managers). Each account is linked 1:1 to a real player profile.
 - 7-player squads with 1 captain (1.5x multiplier). Any mix of positions is allowed; positions are visual only.
 - Roster deadline every **Thursday 15:00:00 Europe/Helsinki**, calculated on the server and mirrored in the client. Incomplete squads score 0; there is no auto-fill. Admin can reopen the window only with a written reason, and every reopen is audited.
 - Hidden rival squads and snapshots until lock; revealed teams after lock (complete, locked snapshots only).
@@ -55,7 +55,7 @@ lib/                    Supabase client, types, scoring mirror, date helpers, th
 hooks/                  useQuery
 supabase/
   migrations/           13 ordered SQL migrations (schema -> RLS -> views -> fixes -> account deletion -> official weekly lineups)
-  seed.sql              baseline league, season, 25 placeholder players
+  seed.sql              baseline league, season, 26 placeholder players
   functions/send-push/  Expo Push delivery Edge Function
   config.jsonc          local Supabase CLI configuration
 scripts/                brand assets, bootstrap admin, local demo seed, landing preview server
@@ -173,7 +173,7 @@ npx --yes supabase@3.8.0 link --project-ref <PROJECT_REF>
 npx --yes supabase@3.8.0 db push
 ```
 
-`db push` applies all migrations and seeds the baseline league/season/25 placeholder players. The hosted database needs the `pg_cron`, `pg_net` and `vault` extensions; the migration enables them and degrades safely with a notice if unavailable.
+`db push` applies all migrations and seeds the baseline league/season/26 placeholder players. The hosted database needs the `pg_cron`, `pg_net` and `vault` extensions; the migration enables them and degrades safely with a notice if unavailable.
 
 4. Deploy the push Edge Function. It checks for the service role key itself; disable the gateway JWT check so pg_net's service-role call works with either key format:
 
@@ -200,7 +200,7 @@ Until the Vault secrets exist, push dispatch is skipped safely. Edge Functions r
 npm run bootstrap:admin -- admin@example.com "StrongPassword123!" "Ad Soyad"
 ```
 
-or set `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` in `.env`. The admin can then rename the 25 placeholder players with real names, create matches, generate invite links/codes for the 25 managers, and enter/approve stats.
+or set `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` in `.env`. The admin can then rename the 26 placeholder players with real names, create matches, generate invite links/codes for the 25 managers, and enter/approve stats.
 
 7. Verify the cron jobs and a real push on a physical device. Local Supabase in this project intentionally excludes `edge-runtime` and `mailpit`, so `send-push` and email delivery cannot be fully exercised locally.
 
@@ -307,7 +307,7 @@ npm run build:production:ios
 - [ ] Set real `androidUrl` and `iosUrl` in `landing/config.js` after the first APK and iPhone builds exist.
 - [ ] Host the landing page on a public domain or static host and confirm the page and both download links open on real phones.
 - [ ] Hosted Supabase project, migrations applied, Edge Function deployed, Vault secrets set, cron jobs verified
-- [ ] Hosted first admin bootstrapped, 25 real players renamed, invitations sent, real deadline tested
+- [ ] Hosted first admin bootstrapped, 26 real players renamed, invitations sent, real deadline tested
 - [ ] Real-device push test (lock reminder, result, award, admin announcement)
 - [ ] In-app `Yardım ve Kurallar` reflects final league rules and contact address
 - [ ] Hosted smoke test of account deletion with a throwaway account: confirm sign-in fails afterwards, avatar files are gone from Storage, no name/email remains in leaderboards/awards/audit text, and the remaining leaderboard ranks are correct.
@@ -320,7 +320,7 @@ npm run build:production:ios
 2. Hosted `db push` succeeds; verify `select * from cron.job where jobname like 'baklava-%';`.
 3. Deploy `send-push` with `--no-verify-jwt`; set Vault `project_url` and `service_role_key`.
 4. Run `bootstrap:admin` once; confirm only one active admin.
-5. In the admin panel: rename the 25 players, verify season dates, create the first match, publish invite codes, and confirm the Thursday 15:00 Europe/Helsinki deadline text and countdown.
+5. In the admin panel: rename the 26 players, verify season dates, create the first match, publish invite codes, and confirm the Thursday 15:00 Europe/Helsinki deadline text and countdown.
 6. Confirm a completed match: stats -> approval -> published calculation -> weekly/season leaderboard -> awards -> notifications.
 7. Test recalculation and admin reopen (with reason) on a staging match; confirm audit entries and version history.
 8. Test account deletion with a disposable invited account and a disposable manager on the hosted project; verify the auth user, avatar objects and personal data are removed and leaderboards recalculate.

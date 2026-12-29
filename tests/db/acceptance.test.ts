@@ -129,8 +129,8 @@ beforeAll(async () => {
   seasonId = seasonRes.rows[0].id as string;
   await db.query(`insert into public.scoring_rules (league_id, season_id) values ($1, $2)`, [leagueId, seasonId]);
 
-  const positions = ['GK', 'GK', 'GK', ...Array(7).fill('DEF'), ...Array(8).fill('MID'), ...Array(7).fill('FWD')];
-  for (let i = 0; i < 25; i += 1) {
+  const positions = ['GK', 'GK', 'GK', ...Array(7).fill('DEF'), ...Array(8).fill('MID'), ...Array(8).fill('FWD')];
+  for (let i = 0; i < 26; i += 1) {
     const playerRes = await db.query(
       `insert into public.players (league_id, full_name, short_name, jersey_number, position, is_active)
        values ($1, $2, $3, $4, $5, true) returning id, full_name, jersey_number, position`,
@@ -643,7 +643,7 @@ describe('Baklava United FC — kabul ve güvenlik testleri', () => {
     expect(noChangeLog.rows[0].c).toBe(1);
     const weeklyAfterIdempotent = await db.query(`select fantasy_points from public.v_weekly_leaderboard where match_id = $1 and user_id = $2`, [match1Id, managerBId]);
     expect(Number(weeklyAfterIdempotent.rows[0].fantasy_points)).toBe(27);
-    expect(p.length).toBe(25);
+    expect(p.length).toBe(26);
 
     // Simulate a data correction at the database level (2-2 becomes 3-2: p7 scored a second goal).
     // Production official stats cannot be edited by clients; this validates engine recalculation.
