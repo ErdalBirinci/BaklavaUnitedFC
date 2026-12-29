@@ -11,6 +11,17 @@ import { PlayerAvatar } from '@/components/ui';
 
 const ROW_ORDER: Position[] = ['GK', 'DEF', 'MID', 'FWD'];
 
+/** Keeps short abbreviations like "Hasan Ç." readable instead of showing only "Ç.". */
+function pitchDisplayName(player: PitchPlayer): string {
+  const shortName = player.short_name?.trim();
+  if (shortName) return shortName;
+  const parts = player.full_name.trim().split(/\s+/);
+  if (parts.length <= 1) return player.full_name;
+  const last = parts[parts.length - 1];
+  if (last.endsWith('.') && parts.length >= 2) return parts.slice(-2).join(' ');
+  return last;
+}
+
 export interface PitchPlayer {
   id: string;
   full_name: string;
@@ -45,7 +56,7 @@ function PlayerChip({
   shared: boolean;
   highlightLabel: string;
 }) {
-  const displayName = (player.short_name || player.full_name).split(/\s+/).slice(-1)[0] || player.full_name;
+  const displayName = pitchDisplayName(player);
   const canPickCaptain = editable || captainEditable;
   return (
     <View style={[styles.chip, isCaptain && styles.chipCaptain, shared && styles.chipShared]}>
@@ -189,15 +200,17 @@ export function Pitch({
         <Rect x="118" y="386" width="64" height="24" fill="none" stroke={colors.text} strokeWidth="2" opacity={0.25} />
       </Svg>
 
-      <Animated.View
-        pointerEvents="none"
-        style={[styles.celebrationGlow, { opacity: glow }]}
-      >
-        <View style={styles.celebrationBadge}>
-          <Ionicons name="checkmark-circle" size={16} color={colors.bgDeep} />
-          <Text style={styles.celebrationText}>Kadron hazır</Text>
-        </View>
-      </Animated.View>
+      {celebrate ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.celebrationGlow, { opacity: glow }]}
+        >
+          <View style={styles.celebrationBadge}>
+            <Ionicons name="checkmark-circle" size={16} color={colors.bgDeep} />
+            <Text style={styles.celebrationText}>Kadron hazır</Text>
+          </View>
+        </Animated.View>
+      ) : null}
 
       <View style={styles.rows}>
         {rows.length === 0 ? (

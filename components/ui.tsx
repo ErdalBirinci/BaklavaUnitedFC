@@ -724,12 +724,12 @@ export function StatTile({
     <View style={[styles.statTile, style]}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         {icon ? <Ionicons name={icon} size={14} color={palette.fg} style={{ marginRight: 5 }} /> : null}
-        <Text style={[type.label, { flex: 1 }]} numberOfLines={1}>{label}</Text>
+        <Text style={[type.label, { flex: 1, lineHeight: 15 }]} numberOfLines={2}>{label}</Text>
       </View>
       <Text style={[type.statistic, { color: palette.fg, marginTop: spacing.xs }]} numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
-      {hint ? <Text style={type.small} numberOfLines={1}>{hint}</Text> : null}
+      {hint ? <Text style={[type.small, { lineHeight: 16 }]} numberOfLines={2}>{hint}</Text> : null}
     </View>
   );
 }

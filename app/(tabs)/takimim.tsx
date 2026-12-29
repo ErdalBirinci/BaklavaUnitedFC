@@ -242,6 +242,7 @@ export default function TeamScreen() {
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState<'draft' | 'submit' | null>(null);
   const [autoSaving, setAutoSaving] = useState(false);
+  const [autoStatus, setAutoStatus] = useState<TeamStatus | null>(null);
   const [autoSaveError, setAutoSaveError] = useState<string | null>(null);
   const [autoSavedAt, setAutoSavedAt] = useState<number | null>(null);
   const [autoSaveTick, setAutoSaveTick] = useState(0);
@@ -252,7 +253,7 @@ export default function TeamScreen() {
 
   const match = data?.match ?? null;
   const team = data?.team ?? null;
-  const teamStatus: TeamStatus = team?.status ?? 'none';
+  const teamStatus: TeamStatus = autoStatus ?? team?.status ?? 'none';
   const canEdit = match?.status === 'scheduled';
   const formByPlayer = data?.formByPlayer ?? {};
 
@@ -300,6 +301,7 @@ export default function TeamScreen() {
       setSelected(nextSelected);
       setCaptainId(nextCaptain);
       setDirty(nextDirty);
+      setAutoStatus(null);
       setAutoSaveError(null);
     };
     apply();
@@ -330,7 +332,7 @@ export default function TeamScreen() {
         autoSavingRef.current = true;
         setAutoSaving(true);
         try {
-          const { error: autoError } = await supabase.rpc('autosave_fantasy_team', {
+          const { data: autoData, error: autoError } = await supabase.rpc('autosave_fantasy_team', {
             p_match_id: matchKey,
             p_player_ids: ids,
             p_captain_id: cap,
@@ -344,6 +346,8 @@ export default function TeamScreen() {
             return;
           }
           await AsyncStorage.removeItem(draftStorageKey(matchKey, userId)).catch(() => undefined);
+          const savedStatus = (autoData as { status?: string } | null)?.status;
+          if (savedStatus === 'submitted' || savedStatus === 'draft') setAutoStatus(savedStatus);
           const current = selectionRef.current;
           if (current.ids.join('|') === ids.join('|') && current.captainId === cap) {
             setDirty(false);
@@ -500,6 +504,7 @@ export default function TeamScreen() {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
       if (profile?.id) await AsyncStorage.removeItem(draftStorageKey(match.id, profile.id)).catch(() => undefined);
       setDirty(false);
+      setAutoStatus(null);
       setAutoSaveError(null);
       setAutoSavedAt(null);
       await refresh();

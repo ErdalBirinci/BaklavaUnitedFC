@@ -349,6 +349,17 @@ describe('Baklava United FC — kabul ve güvenlik testleri', () => {
     );
     expect(autoCaptain.rows).toHaveLength(1);
     expect(autoCaptain.rows[0].player_id).toBe(p[1]);
+    // Autosaving an incomplete squad downgrades a submitted team to draft.
+    const partial = await rpcOk<{ status: string; pick_count: number }>(managerA, 'autosave_fantasy_team', {
+      p_match_id: match1Id,
+      p_player_ids: p.slice(1, 7),
+      p_captain_id: p[1],
+    });
+    expect(partial.status).toBe('draft');
+    expect(partial.pick_count).toBe(6);
+    // Confirming the complete squad again makes it submitted for the later lock test.
+    const restored = await saveTeam(managerA, match1Id, p.slice(0, 7), p[1], true);
+    expect(restored.error).toBeNull();
     const quickCaptain = await rpcOk<{ captain_id: string }>(managerA, 'set_fantasy_captain', {
       p_match_id: match1Id,
       p_player_id: p[0],
