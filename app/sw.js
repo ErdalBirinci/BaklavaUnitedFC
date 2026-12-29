@@ -1,5 +1,5 @@
 /* Baklava United FC PWA service worker */
-const VERSION = 'baklava-pwa-1798504688359';
+const VERSION = 'baklava-pwa-1798505128447';
 const BASE = '/BaklavaUnitedFC/app';
 const INDEX = self.location.origin + BASE + '/index.html';
 const PRECACHE = [
@@ -39,6 +39,22 @@ self.addEventListener('fetch', (event) => {
 
   // Let the browser load navigations from the network; the asset cache handles static files.
   if (request.mode === 'navigate') return;
+
+  const networkFirst = request.destination === 'script' || request.destination === 'style';
+  if (networkFirst) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(VERSION).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request)),
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(request).then((cached) => {

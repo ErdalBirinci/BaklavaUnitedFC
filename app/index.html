@@ -59,8 +59,17 @@
   <script src="/BaklavaUnitedFC/app/_expo/static/js/web/__expo-metro-runtime-a75cbb0a3bb0b930e7b6db73a09a7b53.js" defer></script><script src="/BaklavaUnitedFC/app/_expo/static/js/web/__common-5c6005b51f77442066850df63b987942.js" defer></script><script src="/BaklavaUnitedFC/app/_expo/static/js/web/entry-81922f79f1a5473dd39a7a41fce40a44.js" defer></script>
   <script>
     if ('serviceWorker' in navigator) {
+      var hadController = Boolean(navigator.serviceWorker.controller);
+      var reloading = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (!hadController || reloading) return;
+        reloading = true;
+        window.location.reload();
+      });
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('/BaklavaUnitedFC/app/sw.js', { scope: '/BaklavaUnitedFC/app/' }).catch(function () {});
+        navigator.serviceWorker.register('/BaklavaUnitedFC/app/sw.js', { scope: '/BaklavaUnitedFC/app/', updateViaCache: 'none' }).then(function (registration) {
+          registration.update().catch(function () {});
+        }).catch(function () {});
       });
     }
   </script>
