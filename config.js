@@ -11,7 +11,7 @@
  *   webUrl: 'https://...'  (isteğe bağlı tarayıcı bağlantısı)
  */
 window.BAKLAVA_CONFIG = {
-  androidUrl: 'https://github.com/ErdalBirinci/baklavafc/releases/download/v1.0.0-apk/baklava-united.apk',
+  androidUrl: 'https://github.com/ErdalBirinci/BaklavaUnitedFC/releases/download/v1.0.0-hosted/baklava-united.apk',
   iosUrl: '',
   webUrl: '',
 };
