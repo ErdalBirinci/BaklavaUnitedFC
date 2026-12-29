@@ -8,8 +8,8 @@ import {
   parseTrDateInput,
   rosterDeadlineForMatch,
 } from '@/lib/dates';
-import { formatPoints, countdownParts, invitationStatus, matchStatusLabel, teamStatusLabel } from '@/lib/format';
-import { isValidEmail, normalizeInviteCode, validateFullName, validateInviteCode, validatePassword } from '@/lib/validation';
+import { formatPoints, countdownParts, matchStatusLabel, teamStatusLabel } from '@/lib/format';
+import { isValidEmail, normalizeLoginCode, validateFullName, validateLoginCode, validatePassword } from '@/lib/validation';
 
 describe('kadro son tarihi (Europe/Helsinki)', () => {
   it('kış saati: Cuma maçının son tarihi Perşembe 15:00 Helsinki (UTC+2) = 13:00 UTC', () => {
@@ -100,11 +100,6 @@ describe('Türkçe biçimlendirme yardımcıları', () => {
     expect(teamStatusLabel('incomplete')).toBe('Eksik');
   });
 
-  it('davet durumunu süresiyle birlikte değerlendirir', () => {
-    expect(invitationStatus({ status: 'pending', expires_at: '2999-01-01T00:00:00Z' }).label).toBe('Bekliyor');
-    expect(invitationStatus({ status: 'pending', expires_at: '2000-01-01T00:00:00Z' }).label).toBe('Süresi Doldu');
-    expect(invitationStatus({ status: 'accepted', expires_at: '2000-01-01T00:00:00Z' }).label).toBe('Kabul Edildi');
-  });
 });
 
 describe('form doğrulama', () => {
@@ -126,9 +121,10 @@ describe('form doğrulama', () => {
     expect(validateFullName('A'.repeat(70))).toContain('60');
   });
 
-  it('davet kodu 10 karakter olmalı ve normalize edilir', () => {
-    expect(normalizeInviteCode(' ab cd ef 1234 ')).toBe('ABCDEF1234');
-    expect(validateInviteCode('ABCDEF1234')).toBeNull();
-    expect(validateInviteCode('KISA')).toContain('10');
+  it('giriş kodu 10 karakter olmalı ve normalize edilir', () => {
+    expect(normalizeLoginCode(' ab cd ef 1234 ')).toBe('ABCDEF1234');
+    expect(validateLoginCode('ABCDEF1234')).toBeNull();
+    expect(validateLoginCode('KISA')).toContain('10');
   });
+
 });

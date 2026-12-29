@@ -178,7 +178,7 @@ export default function AdminSettingsScreen() {
           <KeyValueRow label="Asist" value="+2 puan" strong />
           <KeyValueRow label="Kadro son tarihi" value="Her Perşembe 15:00" strong />
           <KeyValueRow label="Saat dilimi" value={`${settings?.timezone ?? 'Europe/Helsinki'} (otomatik yaz saati)`} />
-          <KeyValueRow label="Lig türü" value="Özel lig · davet zorunlu" />
+          <KeyValueRow label="Lig türü" value="Özel lig · giriş kodu zorunlu" />
           <KeyValueRow label="Üye kapasitesi" value={`${settings?.max_members ?? 25} yönetici`} />
           <KeyValueRow label="Sanal bütçe" value="Yok" />
           <KeyValueRow label="Beraberlikte galibiyet bonusu" value="Verilmez" />

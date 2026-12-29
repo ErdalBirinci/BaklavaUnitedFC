@@ -15,12 +15,13 @@ export function validateFullName(name: string): string | null {
   return null;
 }
 
-export function normalizeInviteCode(code: string): string {
+export function normalizeLoginCode(code: string): string {
   return code.replace(/\s+/g, '').toUpperCase();
 }
 
-export function validateInviteCode(code: string): string | null {
+export function validateLoginCode(code: string): string | null {
   if (!code.trim()) return 'Giriş kodu gerekli.';
   if (code.trim().length !== 10) return 'Giriş kodu 10 karakter olmalıdır.';
   return null;
 }
+

@@ -158,19 +158,19 @@ beforeAll(async () => {
   managerC = await signIn(managerCEmail);
 
   const managers = [
-    { client: managerA, email: managerAEmail, playerId: players[1].id, name: 'Test Menajer A' },
-    { client: managerB, email: managerBEmail, playerId: players[2].id, name: 'Test Menajer B' },
-    { client: managerC, email: managerCEmail, playerId: players[3].id, name: 'Test Menajer C' },
+    { id: managerAId, client: managerA, email: managerAEmail, playerId: players[1].id, name: 'Test Menajer A' },
+    { id: managerBId, client: managerB, email: managerBEmail, playerId: players[2].id, name: 'Test Menajer B' },
+    { id: managerCId, client: managerC, email: managerCEmail, playerId: players[3].id, name: 'Test Menajer C' },
   ];
   for (const manager of managers) {
-    const invite = await rpcOk<{ code: string }>(admin, 'admin_create_invitation', {
-      p_player_id: manager.playerId,
-      p_email: manager.email,
-      p_role: 'manager',
-      p_expires_in_days: 14,
-    });
-    const redeem = await rpcOk(manager.client, 'redeem_invitation', { p_code: invite.code, p_full_name: manager.name });
-    expect(redeem.role).toBe('manager');
+    await db.query(
+      `update public.profiles set league_id = $1, player_id = $2, full_name = $3, role = 'manager', status = 'active' where id = $4`,
+      [leagueId, manager.playerId, manager.name, manager.id],
+    );
+    await db.query(
+      `insert into public.league_members (league_id, user_id, role, is_active) values ($1, $2, 'manager', true)`,
+      [leagueId, manager.id],
+    );
   }
 });
 
@@ -221,7 +221,7 @@ describe('Baklava United FC — kabul ve güvenlik testleri', () => {
     expect(directNotification.error).not.toBeNull();
 
     // A manager cannot call admin RPCs or bootstrap.
-    await rpcExpectError(managerA, 'admin_create_invitation', { p_player_id: players[5].id, p_email: `x-${suffix}@example.com`, p_role: 'manager', p_expires_in_days: 7 });
+    await rpcExpectError(managerA, 'admin_set_member_active', { p_user_id: managerBId, p_active: false });
     await rpcExpectError(managerA, 'admin_set_member_role', { p_user_id: managerAId, p_role: 'admin' });
     await rpcExpectError(managerA, 'admin_update_league_settings', { p_name: 'Ele Geçirildi', p_description: null, p_notifications_enabled: true });
     await rpcExpectError(managerA, 'bootstrap_initial_admin', { p_user_id: managerAId, p_league_id: leagueId, p_full_name: 'Sahte Yönetici', p_player_id: null });
@@ -231,7 +231,7 @@ describe('Baklava United FC — kabul ve güvenlik testleri', () => {
     expect(managerAudit.error !== null || (managerAudit.data ?? []).length === 0).toBe(true);
   });
 
-  it('davetler, rol yönetimi ve işlem geçmişi çalışır; son yönetici düşürülemez', async () => {
+  it('rol yönetimi ve işlem geçmişi çalışır; son yönetici düşürülemez', async () => {
     // Non-admin cannot change roles.
     await rpcExpectError(managerA, 'admin_set_member_role', { p_user_id: managerCId, p_role: 'admin' });
 
@@ -253,8 +253,7 @@ describe('Baklava United FC — kabul ve güvenlik testleri', () => {
       [leagueId],
     );
     const actions = logs.rows.map((row) => row.action as string);
-    expect(actions).toContain('invitation.created');
-    expect(actions).toContain('invitation.redeemed');
+    expect(actions).toContain('league.bootstrapped');
     expect(actions).toContain('member.role_changed');
     expect(actions.filter((action) => action === 'member.role_changed').length).toBeGreaterThanOrEqual(1);
   });
@@ -773,7 +772,7 @@ describe('Baklava United FC — kabul ve güvenlik testleri', () => {
     // History: all matches and published calculations remain accessible for audit.
     const auditActions = await db.query(`select distinct action from public.audit_logs where league_id = $1`, [leagueId]);
     const actions = auditActions.rows.map((row) => row.action as string);
-    for (const required of ['match.created', 'match.stats_saved', 'match.stats_submitted', 'match.approved', 'roster.locked', 'roster.reopened_override', 'match.recalculated', 'invitation.created', 'invitation.redeemed']) {
+    for (const required of ['match.created', 'match.stats_saved', 'match.stats_submitted', 'match.approved', 'roster.locked', 'roster.reopened_override', 'match.recalculated']) {
       expect(actions).toContain(required);
     }
   });
@@ -1008,7 +1007,7 @@ describe('Baklava United FC — kabul ve güvenlik testleri', () => {
     expect(codeLeft.rows[0].c).toBe(0);
   });
 
-  it('hesap silme: davetli hesabı olmayan kodsuz profil silinemez', async () => {
+  it('hesap silme: kodsuz profil silinemez', async () => {
     const email = `baklava-db-nocode-${suffix}@example.com`;
     const noCodeId = await createTestUser(email, 'Test Kodsuz');
     const noCode = await signIn(email);
@@ -1120,10 +1119,9 @@ describe('Baklava United FC — kabul ve güvenlik testleri', () => {
          (select count(*)::int from public.weekly_awards where user_id = $1) as awards,
          (select count(*)::int from public.fantasy_picks where fantasy_team_id = any($2::uuid[])) as picks,
          (select count(*)::int from storage.objects where bucket_id = 'avatars' and split_part(name, '/', 1) = $1::text) as avatars,
-         (select count(*)::int from public.invitations where lower(email) = lower($3)) as invitations,
-         (select count(*)::int from public.login_codes where player_id = $4) as login_codes,
-         (select count(*)::int from public.profiles where player_id = $4) as linked_player`,
-      [managerCId, teamIds, managerCEmail, playerOfC],
+         (select count(*)::int from public.login_codes where player_id = $3) as login_codes,
+         (select count(*)::int from public.profiles where player_id = $3) as linked_player`,
+      [managerCId, teamIds, playerOfC],
     );
     for (const [key, value] of Object.entries(leftovers.rows[0] as Record<string, number>)) {
       expect(value, `${key} sıfır olmalıydı`).toBe(0);

@@ -55,7 +55,7 @@ context/                AuthContext, NotificationContext
 lib/                    Supabase client, types, scoring mirror, date helpers, theme
 hooks/                  useQuery
 supabase/
-  migrations/           18 ordered SQL migrations (schema -> RLS -> views -> fixes -> account deletion -> official weekly lineups -> 26-player pool -> login codes -> Friday 21:00-22:00 match window -> login-code account deletion)
+  migrations/           19 ordered SQL migrations (schema -> RLS -> views -> fixes -> account deletion -> official weekly lineups -> 26-player pool -> login codes -> Friday 21:00-22:00 match window -> login-code account deletion -> drop legacy invitations)
   seed.sql              baseline league, season, 26 placeholder players
   functions/send-push/  Expo Push delivery Edge Function
   functions/code-login/ Exchanges a player login code for a Supabase session token hash
@@ -73,7 +73,7 @@ tests/db/               12 end-to-end database acceptance/security tests
 - The service role key is never used by the mobile app. It is only in local/server scripts and Supabase server-side environments.
 - All admin actions are written to `audit_logs`.
 - `delete_my_account` is a `SECURITY DEFINER` RPC that verifies the player's login code and typed confirmation before deleting the auth account and scrubbing personal data from historical scoring JSON and audit text.
-- `20261228000900`, `000010` and `000011` fix issues found by the real-database tests and live app checks: revealed view visibility, player analytics visibility, exact decimal points in the weekly notification, and `get_home_dashboard` type/record errors. `20261228001200` adds permanent account deletion. `20261228001300` adds the official weekly lineups: `admin_save_official_lineup` (admin only, lock-gated, audited) and `get_official_week_squads` (active members only, publishes lineups and score before approval without goals/assists). `20261229000100` and `20261229000200` raise the player pool to 26 players; `20261229000300` adds `login_codes`, per-player code generation and `admin_generate_login_codes`. The `code-login` Edge Function validates the code on the server and returns a one-time session token hash; the service role key never reaches the client. `20261229000400` restricts match kickoff to Friday 21:00-22:00 Helsinki time. `20261229000500` switches account deletion verification from password to the player's login code and deletes that code on account deletion.
+- `20261228000900`, `000010` and `000011` fix issues found by the real-database tests and live app checks: revealed view visibility, player analytics visibility, exact decimal points in the weekly notification, and `get_home_dashboard` type/record errors. `20261228001200` adds permanent account deletion. `20261228001300` adds the official weekly lineups: `admin_save_official_lineup` (admin only, lock-gated, audited) and `get_official_week_squads` (active members only, publishes lineups and score before approval without goals/assists). `20261229000100` and `20261229000200` raise the player pool to 26 players; `20261229000300` adds `login_codes`, per-player code generation and `admin_generate_login_codes`. The `code-login` Edge Function validates the code on the server and returns a one-time session token hash; the service role key never reaches the client. `20261229000400` restricts match kickoff to Friday 21:00-22:00 Helsinki time. `20261229000500` switches account deletion verification from password to the player's login code and deletes that code on account deletion. `20261229000600` drops the legacy `invitations` table and its RPCs (`redeem_invitation`, `admin_create_invitation`, `admin_revoke_invitation`, `_generate_invitation_code`) and removes invitation references from account deletion and admin bootstrap.
 
 ## Prerequisites
 
@@ -135,9 +135,9 @@ npm run test:db     # requires local Supabase running + db reset applied
 
 `tests/unit` covers scoring arithmetic, captain multiplier, draws, cancelled/non-participant cases, shared ranking and the Thursday 15:00 Europe/Helsinki deadline across DST boundaries.
 
-`tests/db` runs real SQL against local Supabase with 5 temporary auth users (admin + 3 managers + 1 invited account) and cleans up after itself. It covers:
+`tests/db` runs real SQL against local Supabase with temporary auth users (admin + 3 managers + account-deletion fixtures) and cleans up after itself. It covers:
 - anon access denied; unauthorized direct writes and RPC attempts blocked
-- legacy invitation RPCs, role management and audit log; last admin cannot be demoted
+- role management and audit log; last admin cannot be demoted
 - match creation, squad validation, duplicate picks across managers allowed, pre-lock privacy
 - lock, immutable snapshots, simultaneous reveal, locked-team protection
 - admin reopen with reason, audit entry and second snapshot version
@@ -156,7 +156,6 @@ The flow is split into a preflight and the final deletion:
 - After preflight succeeds, the app removes the user's avatar files through the Storage API, then calls `delete_my_account` (which validates again). The RPC removes avatar object records as a safety net.
 - `delete_my_account` deletes the auth user, which cascades the profile (name, email, avatar URL, player link), league membership, fantasy teams, picks, snapshots, player scores, notifications, push tokens and auth sessions/identities. It also deletes the linked `login_codes` row so the same code cannot recreate the account; the admin can generate a new code with `admin_generate_login_codes` if needed.
 - It removes the user's entries from every published/superseded calculation (`team_totals` and the `breakdown.teams` list) and deletes manager-specific weekly awards so no name or pick history remains. This edits historical versions in place for privacy; `source_hash` is left unchanged so a future recalculation publishes a fresh clean version.
-- It deletes invitations that contain the user's email or were accepted by the user.
 - It deletes audit log entries tied to the user (own actions, profile-target entries, entries containing their user id, current email/name or previous display names used in self-service actions) and adds a generic `account.deleted` audit entry with a null actor.
 - It keeps the real football player profile, player performance statistics and other members' records intact.
 - It blocks the sole admin only while other active members exist; the admin must promote another admin first (if the admin is the only active member, deletion is allowed).
@@ -213,7 +212,7 @@ or set `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` in `.env`. The admin can th
 - The app uses code-only login. Each player has one persistent 10-character code in `public.login_codes`; the admin sees and copies all codes in **Kullanıcılar → Kodlar**. `admin_generate_login_codes` creates any missing codes, and new players automatically get a code from a database trigger.
 - On first login with a code, the `code-login` Edge Function (service role, server-side only) finds the player, creates the auth user/profile/league membership when needed, and returns a one-time magic-link token hash. The client verifies it with `verifyOtp` and keeps the Supabase session in AsyncStorage, so the code is not asked again on that device.
 - Deploy `code-login` with `--no-verify-jwt`: callers have no Supabase session yet, and the function validates the code itself. It never returns the service role key.
-- Legacy email/password registration, password reset and invitation screens were removed from the app. Legacy invitation RPCs remain in the database for compatibility and tests, but they are not part of the user flow.
+- Legacy email/password registration, password reset and invitation screens were removed from the app. The legacy `invitations` table and invitation RPCs were also dropped from the database; no invitation objects remain.
 - The mobile app never uses the service role key.
 - If you use Supabase's new publishable key format, use it for `EXPO_PUBLIC_SUPABASE_ANON_KEY`; keep the legacy service role secret only in server environments and Vault.
 

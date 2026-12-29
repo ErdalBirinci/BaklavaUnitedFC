@@ -1,7 +1,7 @@
 import { tr } from 'date-fns/locale';
 import { formatInTimeZone } from 'date-fns-tz';
 import { APP_TIMEZONE, rosterDeadlineForMatch } from '@/lib/dates';
-import type { AwardType, Invitation, MatchStatus, Position, Role, TeamStatus, Tone } from '@/lib/types';
+import type { AwardType, MatchStatus, Position, Role, TeamStatus, Tone } from '@/lib/types';
 
 export function toNumber(value: unknown, fallback = 0): number {
   const n = typeof value === 'number' ? value : Number(value);
@@ -193,15 +193,6 @@ export function roleLabel(role: Role | string): string {
   if (role === 'admin') return 'Yönetici';
   if (role === 'manager') return 'Oyuncu';
   return 'Davetli';
-}
-
-export function invitationStatus(inv: Pick<Invitation, 'status' | 'expires_at'>): { key: string; label: string; tone: Tone } {
-  if (inv.status === 'accepted') return { key: 'accepted', label: 'Kabul Edildi', tone: 'green' };
-  if (inv.status === 'revoked') return { key: 'revoked', label: 'İptal Edildi', tone: 'muted' };
-  if (inv.status === 'expired' || new Date(inv.expires_at).getTime() <= Date.now()) {
-    return { key: 'expired', label: 'Süresi Doldu', tone: 'danger' };
-  }
-  return { key: 'pending', label: 'Bekliyor', tone: 'warning' };
 }
 
 export const AWARD_LABELS: Record<AwardType, string> = {

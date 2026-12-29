@@ -172,7 +172,7 @@ async function main() {
     renamed += 1;
   }
 
-  // 3) Demo managers: invitation -> signup -> redeem.
+  // 3) Demo managers: link each demo auth user directly to a free player in the local league.
   const participants: Array<{ email: string; name: string; client: SupabaseClient }> = [{ email: ADMIN_EMAIL, name: ADMIN_NAME, client: adminClient }];
   for (const manager of DEMO_MANAGERS) {
     const userId = await ensureAuthUser(service, manager.email, manager.name);
@@ -185,55 +185,30 @@ async function main() {
       continue;
     }
 
-    const nowIso = new Date().toISOString();
-    const { data: existingInvite, error: inviteLookupError } = await service
-      .from('invitations')
-      .select('*')
+    const { data: linkedProfiles, error: linkedError } = await service.from('profiles').select('player_id').eq('league_id', league.id).not('player_id', 'is', null);
+    if (linkedError) throw new Error(linkedError.message);
+    const usedPlayerIds = new Set<string>((linkedProfiles ?? []).map((row) => row.player_id as string).filter(Boolean));
+    const { data: freePlayers, error: freeError } = await service
+      .from('players')
+      .select('id, full_name')
       .eq('league_id', league.id)
-      .eq('email', manager.email)
-      .eq('status', 'pending')
-      .gt('expires_at', nowIso)
-      .maybeSingle();
-    if (inviteLookupError) throw new Error(inviteLookupError.message);
+      .eq('is_active', true)
+      .order('jersey_number', { ascending: true, nullsFirst: false });
+    if (freeError) throw new Error(freeError.message);
+    const freePlayer = (freePlayers ?? []).find((player) => !usedPlayerIds.has(player.id as string));
+    if (!freePlayer) throw new Error(`Demo menajer için boş futbolcu kalmadı (${manager.email}).`);
 
-    let invitation = existingInvite as { code: string } | null;
-    if (!invitation) {
-      const { data: linkedProfiles, error: linkedError } = await service.from('profiles').select('player_id').eq('league_id', league.id).not('player_id', 'is', null);
-      if (linkedError) throw new Error(linkedError.message);
-      const { data: pendingInvites, error: pendingError } = await service.from('invitations').select('player_id').eq('league_id', league.id).eq('status', 'pending').gt('expires_at', nowIso);
-      if (pendingError) throw new Error(pendingError.message);
-      const usedPlayerIds = new Set<string>([
-        ...((linkedProfiles ?? []).map((row) => row.player_id as string).filter(Boolean)),
-        ...((pendingInvites ?? []).map((row) => row.player_id as string).filter(Boolean)),
-      ]);
-      const { data: freePlayers, error: freeError } = await service
-        .from('players')
-        .select('id, full_name')
-        .eq('league_id', league.id)
-        .eq('is_active', true)
-        .order('jersey_number', { ascending: true, nullsFirst: false });
-      if (freeError) throw new Error(freeError.message);
-      const freePlayer = (freePlayers ?? []).find((player) => !usedPlayerIds.has(player.id as string));
-      if (!freePlayer) throw new Error(`Davet edilebilecek boş futbolcu kalmadı (${manager.email}).`);
-      const { data: createdInvite, error: createInviteError } = await adminClient.rpc('admin_create_invitation', {
-        p_player_id: freePlayer.id,
-        p_email: manager.email,
-        p_role: 'manager',
-        p_expires_in_days: 14,
-      });
-      if (createInviteError) throw new Error(`Davet oluşturulamadı (${manager.email}): ${createInviteError.message}`);
-      invitation = createdInvite as { code: string };
-    }
+    const { error: profileUpdateError } = await service
+      .from('profiles')
+      .update({ league_id: league.id, player_id: freePlayer.id, full_name: manager.name, role: 'manager', status: 'active', updated_at: new Date().toISOString() })
+      .eq('id', userId);
+    if (profileUpdateError) throw new Error(`Demo menajer profili bağlanamadı (${manager.email}): ${profileUpdateError.message}`);
+    const { error: memberError } = await service
+      .from('league_members')
+      .upsert({ league_id: league.id, user_id: userId, role: 'manager', is_active: true }, { onConflict: 'league_id,user_id' });
+    if (memberError) throw new Error(`Demo menajer üyeliği oluşturulamadı (${manager.email}): ${memberError.message}`);
 
-    const managerClient = await signIn(url, anonKey, manager.email);
-    if (profile.role === 'invited') {
-      const { error: redeemError } = await managerClient.rpc('redeem_invitation', {
-        p_code: invitation.code,
-        p_full_name: manager.name,
-      });
-      if (redeemError) throw new Error(`Davet kullanılamadı (${manager.email}): ${redeemError.message}`);
-    }
-    participants.push({ email: manager.email, name: manager.name, client: managerClient });
+    participants.push({ email: manager.email, name: manager.name, client: await signIn(url, anonKey, manager.email) });
   }
 
   // 4) Match for the next open Friday.

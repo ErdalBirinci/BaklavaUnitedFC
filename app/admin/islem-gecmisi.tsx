@@ -42,8 +42,6 @@ async function loadAuditData(): Promise<AuditData> {
 
 const ACTION_LABELS: Record<string, string> = {
   'league.bootstrapped': 'Lig kuruldu',
-  'invitation.created': 'Davet oluşturuldu',
-  'invitation.revoked': 'Davet iptal edildi',
   'member.role_changed': 'Rol değiştirildi',
   'member.activated': 'Üye etkinleştirildi',
   'member.deactivated': 'Üye devre dışı bırakıldı',
@@ -69,7 +67,6 @@ const ACTION_LABELS: Record<string, string> = {
 
 const PREFIX_LABELS: Record<string, string> = {
   match: 'Maç',
-  invitation: 'Davet',
   member: 'Üye',
   player: 'Futbolcu',
   season: 'Sezon',
@@ -97,7 +94,7 @@ function actionTone(action: string): Tone {
     if (action.includes('stats_submitted')) return 'warning';
     return 'gold';
   }
-  if (prefix === 'member' || prefix === 'invitation') return 'gold';
+  if (prefix === 'member') return 'gold';
   if (prefix === 'roster') return 'warning';
   if (prefix === 'notification') return 'info';
   return 'muted';
@@ -177,7 +174,7 @@ export default function AdminAuditScreen() {
         <Notice
           tone="info"
           icon="receipt-outline"
-          message="Maç oluşturma, istatistik kaydetme, onay, yeniden hesaplama, kadro penceresi açma, rol değişikliği, davet, futbolcu, sezon ve ayar işlemleri burada gerekçe ve eski/yeni değerlerle birlikte saklanır. Kayıtlar silinmez."
+          message="Maç oluşturma, istatistik kaydetme, onay, yeniden hesaplama, kadro penceresi açma, rol değişikliği, futbolcu, sezon ve ayar işlemleri burada gerekçe ve eski/yeni değerlerle birlikte saklanır. Kayıtlar silinmez."
         />
 
         <Input

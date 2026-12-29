@@ -5,7 +5,7 @@ import { Button, Input, Notice } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { getErrorMessage, isNetworkError } from '@/lib/errors';
-import { normalizeInviteCode, validateInviteCode } from '@/lib/validation';
+import { normalizeLoginCode, validateLoginCode } from '@/lib/validation';
 import { spacing } from '@/lib/theme';
 
 interface CodeLoginResponse {
@@ -23,8 +23,8 @@ export default function LoginScreen() {
   const [submitting, setSubmitting] = useState(false);
 
   const submit = async () => {
-    const normalizedCode = normalizeInviteCode(code);
-    const codeError = validateInviteCode(normalizedCode);
+    const normalizedCode = normalizeLoginCode(code);
+    const codeError = validateLoginCode(normalizedCode);
     setError(codeError);
     setServerError(null);
     if (codeError) return;
@@ -76,7 +76,7 @@ export default function LoginScreen() {
       <Input
         label="Giriş Kodu"
         value={code}
-        onChangeText={(text) => setCode(normalizeInviteCode(text))}
+        onChangeText={(text) => setCode(normalizeLoginCode(text))}
         placeholder="10 karakterlik kod"
         autoCapitalize="characters"
         autoComplete="one-time-code"

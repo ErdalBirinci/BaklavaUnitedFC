@@ -128,21 +128,6 @@ export interface FantasyTeam {
   picks?: FantasyPick[];
 }
 
-export interface Invitation {
-  id: string;
-  league_id: string;
-  email: string;
-  code: string;
-  role: 'manager' | 'admin';
-  player_id: string;
-  status: 'pending' | 'accepted' | 'revoked' | 'expired';
-  expires_at: string;
-  accepted_at: string | null;
-  revoked_at: string | null;
-  created_at: string;
-  players?: { full_name: string } | null;
-}
-
 export interface ScoringRule {
   id: string;
   league_id: string;
