@@ -91,6 +91,9 @@
         "projectId": "a63357e9-073b-4439-979a-b9ea1b132bb4"
       }
     },
+    "experiments": {
+      "baseUrl": "/BaklavaUnitedFC/app"
+    },
     "owner": "codeforwhat"
   }
 }

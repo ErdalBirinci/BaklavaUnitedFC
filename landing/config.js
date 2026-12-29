@@ -12,6 +12,6 @@
  */
 window.BAKLAVA_CONFIG = {
   androidUrl: 'https://github.com/ErdalBirinci/BaklavaUnitedFC/releases/download/v1.0.0-hosted/baklava-united.apk',
-  iosUrl: '',
-  webUrl: '',
+  iosUrl: 'https://erdalbirinci.github.io/BaklavaUnitedFC/app/',
+  webUrl: 'https://erdalbirinci.github.io/BaklavaUnitedFC/app/',
 };

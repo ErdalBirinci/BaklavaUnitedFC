@@ -17,6 +17,7 @@
     "seed:local": "tsx scripts/seed-local.ts",
     "bootstrap:admin": "tsx scripts/bootstrap-admin.ts",
     "landing": "node scripts/serve-landing.mjs",
+    "build:pwa": "node scripts/build-pwa.mjs",
     "db:start": "npx --yes supabase@3.8.0 start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta,mailpit",
     "db:stop": "npx --yes supabase@3.8.0 stop",
     "db:reset": "npx --yes supabase@3.8.0 db reset",
