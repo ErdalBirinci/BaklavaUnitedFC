@@ -16,7 +16,7 @@ The app is **not published on Google Play or the App Store**. It is distributed 
 - Weekly official squads and scores: the admin assigns every player to Team A or Team B and enters the match score from the Resmi Kadrolar screen. Official squads are not a prerequisite for fantasy squad building; they are the results archive. Active members see the official lineups and score in the Resmi Kadrolar section even before approval; goals, assists and fantasy points stay hidden until the match is approved. Re-saving keeps goals/assists for players who stay on the same side when they still fit the score, and every save is audited.
 - Admin match and player-stat entry, approval, immutable versioned snapshots, automatic scoring, recalculation with retained history, shared-rank leaderboards, weekly awards.
 - Turkish in-app notifications and Expo push delivery (queued in the database and sent by a service-role-only Edge Function).
-- Permanent in-app account deletion with password + typed confirmation, available to managers, admins and deactivated accounts.
+- Permanent in-app account deletion with the player's 10-character login code + typed confirmation (`HESABIMI SIL`), available to managers, admins and deactivated accounts. Deletion also invalidates that login code.
 - Static Turkish landing page (`landing/`) with league introduction, features, scoring rules, FAQ and direct download buttons powered by `landing/config.js`.
 - 14-module admin panel: dashboard, users/login codes, players, matches, official lineups, stats entry, approval, fantasy squads, scoring, weekly leaderboard, seasons, notifications, audit log, settings.
 - Programmatic SVG brand assets and a reusable crest component.
@@ -55,7 +55,7 @@ context/                AuthContext, NotificationContext
 lib/                    Supabase client, types, scoring mirror, date helpers, theme
 hooks/                  useQuery
 supabase/
-  migrations/           17 ordered SQL migrations (schema -> RLS -> views -> fixes -> account deletion -> official weekly lineups -> 26-player pool -> login codes -> Friday 21:00-22:00 match window)
+  migrations/           18 ordered SQL migrations (schema -> RLS -> views -> fixes -> account deletion -> official weekly lineups -> 26-player pool -> login codes -> Friday 21:00-22:00 match window -> login-code account deletion)
   seed.sql              baseline league, season, 26 placeholder players
   functions/send-push/  Expo Push delivery Edge Function
   functions/code-login/ Exchanges a player login code for a Supabase session token hash
@@ -72,8 +72,8 @@ tests/db/               12 end-to-end database acceptance/security tests
 - `v_revealed_fantasy_teams` and `v_player_selection_stats` are gated owned views (they aggregate across managers only for active members of the current league, only after lock, only complete locked snapshots).
 - The service role key is never used by the mobile app. It is only in local/server scripts and Supabase server-side environments.
 - All admin actions are written to `audit_logs`.
-- `delete_my_account` is a `SECURITY DEFINER` RPC that verifies the current password and typed confirmation before deleting the auth account and scrubbing personal data from historical scoring JSON and audit text.
-- `20261228000900`, `000010` and `000011` fix issues found by the real-database tests and live app checks: revealed view visibility, player analytics visibility, exact decimal points in the weekly notification, and `get_home_dashboard` type/record errors. `20261228001200` adds permanent account deletion. `20261228001300` adds the official weekly lineups: `admin_save_official_lineup` (admin only, lock-gated, audited) and `get_official_week_squads` (active members only, publishes lineups and score before approval without goals/assists). `20261229000100` and `20261229000200` raise the player pool to 26 players; `20261229000300` adds `login_codes`, per-player code generation and `admin_generate_login_codes`. The `code-login` Edge Function validates the code on the server and returns a one-time session token hash; the service role key never reaches the client.
+- `delete_my_account` is a `SECURITY DEFINER` RPC that verifies the player's login code and typed confirmation before deleting the auth account and scrubbing personal data from historical scoring JSON and audit text.
+- `20261228000900`, `000010` and `000011` fix issues found by the real-database tests and live app checks: revealed view visibility, player analytics visibility, exact decimal points in the weekly notification, and `get_home_dashboard` type/record errors. `20261228001200` adds permanent account deletion. `20261228001300` adds the official weekly lineups: `admin_save_official_lineup` (admin only, lock-gated, audited) and `get_official_week_squads` (active members only, publishes lineups and score before approval without goals/assists). `20261229000100` and `20261229000200` raise the player pool to 26 players; `20261229000300` adds `login_codes`, per-player code generation and `admin_generate_login_codes`. The `code-login` Edge Function validates the code on the server and returns a one-time session token hash; the service role key never reaches the client. `20261229000400` restricts match kickoff to Friday 21:00-22:00 Helsinki time. `20261229000500` switches account deletion verification from password to the player's login code and deletes that code on account deletion.
 
 ## Prerequisites
 
@@ -144,17 +144,17 @@ npm run test:db     # requires local Supabase running + db reset applied
 - stat validation, approval, scoring, captain multiplier, standings, awards, notifications
 - idempotent recalculation; changed source data publishes a new version and keeps the old one
 - draw (no win bonus), shared ranks, cumulative season totals and player selection analytics
-- account deletion: invited users can delete with password + confirmation; wrong password/phrase is rejected; the sole admin must promote another admin while other active members exist; a manager deletion removes auth/profile/membership/teams/picks/snapshots/scores/notifications/push tokens/avatar metadata, scrubs name and email from scoring history and audit logs, and removes the manager from leaderboards/revealed squads
+- account deletion: linked users delete with their login code + confirmation; a wrong code/phrase is rejected and profiles without a login code cannot delete; the sole admin must promote another admin while other active members exist; a manager deletion removes auth/profile/membership/teams/picks/snapshots/scores/notifications/push tokens/avatar metadata, invalidates the login code, scrubs name and email from scoring history and audit logs, and removes the manager from leaderboards/revealed squads
 
 ## Account deletion
 
-Users delete their account inside the app at **Profilim -> Hesabımı Sil**; deactivated accounts see the same form on the deactivated screen. The form requires the current password and the typed phrase `HESABIMI SIL` (Turkish lowercase and `SİL` input are normalized).
+Users delete their account inside the app at **Profilim -> Hesabımı Sil**; deactivated accounts see the same form on the deactivated screen. The form requires the player's persistent 10-character login code (from `public.login_codes`; the admin can share it from **Kullanıcılar → Kodlar**; lowercase and spaces are normalized) and the typed phrase `HESABIMI SIL` (Turkish lowercase and `SİL` input are normalized).
 
 The flow is split into a preflight and the final deletion:
 
-- `verify_account_deletion` checks the password, typed confirmation and last-admin rule without changing data. The app calls it before touching avatar files, so a wrong password or refused deletion leaves the account and avatar untouched.
+- `verify_account_deletion` checks the login code, typed confirmation and last-admin rule without changing data. The app calls it before touching avatar files, so a wrong code or refused deletion leaves the account and avatar untouched.
 - After preflight succeeds, the app removes the user's avatar files through the Storage API, then calls `delete_my_account` (which validates again). The RPC removes avatar object records as a safety net.
-- `delete_my_account` deletes the auth user, which cascades the profile (name, email, avatar URL, player link), league membership, fantasy teams, picks, snapshots, player scores, notifications, push tokens and auth sessions/identities.
+- `delete_my_account` deletes the auth user, which cascades the profile (name, email, avatar URL, player link), league membership, fantasy teams, picks, snapshots, player scores, notifications, push tokens and auth sessions/identities. It also deletes the linked `login_codes` row so the same code cannot recreate the account; the admin can generate a new code with `admin_generate_login_codes` if needed.
 - It removes the user's entries from every published/superseded calculation (`team_totals` and the `breakdown.teams` list) and deletes manager-specific weekly awards so no name or pick history remains. This edits historical versions in place for privacy; `source_hash` is left unchanged so a future recalculation publishes a fresh clean version.
 - It deletes invitations that contain the user's email or were accepted by the user.
 - It deletes audit log entries tied to the user (own actions, profile-target entries, entries containing their user id, current email/name or previous display names used in self-service actions) and adds a generic `account.deleted` audit entry with a null actor.
@@ -309,7 +309,7 @@ npm run build:production:ios
 
 ### Direct distribution checklist
 
-- [x] In-app permanent account deletion path: implemented in `Profilim -> Hesabımı Sil` and on the deactivated screen using `AccountDeletionCard` + `verify_account_deletion` / `delete_my_account` RPCs. Requires password + typed confirmation; validates before touching the avatar, clears profile, teams, scores, notifications, push tokens, avatar objects, device profile cache and query cache, and removes name/email/old-name audit history. Local DB tests verify the RPCs and data scrubbing.
+- [x] In-app permanent account deletion path: implemented in `Profilim -> Hesabımı Sil` and on the deactivated screen using `AccountDeletionCard` + `verify_account_deletion` / `delete_my_account` RPCs. Requires the player's login code + typed confirmation; validates before touching the avatar, clears profile, teams, scores, notifications, push tokens, avatar objects, device profile cache and query cache, invalidates the login code and removes name/email/old-name audit history. Local DB tests verify the RPCs and data scrubbing.
 - [x] Static Turkish landing page (`landing/`) with responsive layout, app preview mockup, features, scoring rules, FAQ and direct download cards.
 - [ ] Set real `androidUrl` and `iosUrl` in `landing/config.js` after the first APK and iPhone builds exist.
 - [ ] Host the landing page on a public domain or static host and confirm the page and both download links open on real phones.
@@ -339,7 +339,6 @@ npm run build:production:ios
 
 - Hosted database migrations, Edge Functions, real push delivery, app signing and device builds must be verified against the hosted project and a physical device when the project is deployed.
 - Local Supabase excludes `edge-runtime`, `mailpit`, `studio` and other excluded services; `send-push` and `code-login` must be verified against a hosted project.
-- Self-service account deletion still verifies the current account password. Accounts created by code-login use a random internal password and cannot use the deletion form until the deletion flow is changed to code-based confirmation; this predates the code-only login flow.
 - Local demo accounts/password are development-only and must never be created in production; the app signs in with player login codes.
 - Tests cover the database rules and scoring core; native device UI requires a physical/simulator device or EAS build, and was not visually verified in this workspace beyond a local web preview of the main, admin and profile screens.
 - The account deletion RPC and data scrubbing are covered by local database tests; hosted Storage cleanup relies on the app removing avatar files through the Storage API plus the RPC's object-record safety net, which must be smoke-tested on the hosted project.

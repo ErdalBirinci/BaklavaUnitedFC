@@ -19,11 +19,12 @@ function normalizeConfirmation(value: string): string {
 
 /**
  * Permanent account deletion form. Used on the profile screen and on the
- * invite/deactivated screens so every account type can delete itself inside the app.
+ * deactivated screen so every account type can delete itself inside the app.
+ * Verifies the player's persistent login code instead of a password.
  */
 export function AccountDeletionCard({ showHeading = true }: { showHeading?: boolean }) {
   const { profile, signOut } = useAuth();
-  const [password, setPassword] = useState('');
+  const [loginCode, setLoginCode] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -32,10 +33,10 @@ export function AccountDeletionCard({ showHeading = true }: { showHeading?: bool
     setBusy(true);
     setError(null);
     try {
-      // Validate password, confirmation and the last-admin rule first. If this fails,
+      // Validate login code, confirmation and the last-admin rule first. If this fails,
       // the account and its avatar stay untouched.
       const { error: verifyError } = await supabase.rpc('verify_account_deletion', {
-        p_password: password,
+        p_code: loginCode,
         p_confirmation: confirmation.trim(),
       });
       if (verifyError) throw verifyError;
@@ -55,12 +56,12 @@ export function AccountDeletionCard({ showHeading = true }: { showHeading?: bool
       }
 
       const { error: rpcError } = await supabase.rpc('delete_my_account', {
-        p_password: password,
+        p_code: loginCode,
         p_confirmation: confirmation.trim(),
       });
       if (rpcError) throw rpcError;
 
-      setPassword('');
+      setLoginCode('');
       setConfirmation('');
       await signOut();
       Alert.alert('Hesabın Silindi', 'Baklava United FC hesabın ve kişisel verilerin kalıcı olarak silindi.');
@@ -73,8 +74,8 @@ export function AccountDeletionCard({ showHeading = true }: { showHeading?: bool
 
   const confirmDelete = () => {
     setError(null);
-    if (!password) {
-      setError('Hesabını silmek için mevcut şifreni gir.');
+    if (!loginCode.replace(/\s+/g, '')) {
+      setError('Hesabını silmek için giriş kodunu gir.');
       return;
     }
     if (normalizeConfirmation(confirmation) !== ACCOUNT_DELETION_PHRASE) {
@@ -130,17 +131,17 @@ export function AccountDeletionCard({ showHeading = true }: { showHeading?: bool
         </View>
         {error ? <Notice tone="danger" icon="alert-circle-outline" message={error} /> : null}
         <Text style={[type.bodyMuted, { marginBottom: spacing.sm }]}>
-          Silinecekler: adın, e-posta adresin, profil fotoğrafın, lig üyeliğin, kadroların, fantasy puanların, ödüllerin, bildirimlerin, push cihaz kayıtların ve cihazdaki profil önbelleğin. Ligdeki futbolcu istatistikleri ve diğer üyelerin kayıtları korunur. Hesabına bağlı yönetici işlem geçmişi kayıtları kaldırılır; yerine genel bir hesap silme kaydı eklenir.
+          Silinecekler: adın, e-posta adresin, profil fotoğrafın, lig üyeliğin, kadroların, fantasy puanların, ödüllerin, bildirimlerin, push cihaz kayıtların ve cihazdaki profil önbelleğin. Ligdeki futbolcu istatistikleri ve diğer üyelerin kayıtları korunur. Hesabına bağlı yönetici işlem geçmişi kayıtları kaldırılır; yerine genel bir hesap silme kaydı eklenir. Giriş kodun da geçersiz olur.
         </Text>
         <Input
-          label="Şifreni Doğrula"
-          value={password}
-          onChangeText={setPassword}
-          placeholder="Mevcut şifren"
-          secure
-          autoComplete="current-password"
-          textContentType="password"
-          icon="lock-closed-outline"
+          label="Giriş Kodunu Doğrula"
+          value={loginCode}
+          onChangeText={setLoginCode}
+          placeholder="10 haneli giriş kodun"
+          autoCapitalize="characters"
+          icon="key-outline"
+          helper="Giriş kodun yoksa lig yöneticisinden alabilirsin."
+          maxLength={20}
         />
         <Input
           label="Onay Metni"

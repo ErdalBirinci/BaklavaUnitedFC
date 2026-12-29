@@ -974,34 +974,55 @@ describe('Baklava United FC — kabul ve güvenlik testleri', () => {
     expect(auditRow.rows[0].c).toBeGreaterThanOrEqual(3);
   });
 
-  it('hesap silme: davetli hesap şifre ve onay metniyle kendini silebilir; hatalı onay/şifre reddedilir', async () => {
+  it('hesap silme: bağlı hesap giriş kodu ve onay metniyle kendini silebilir; hatalı onay/kod reddedilir', async () => {
     const email = `baklava-db-invited-${suffix}@example.com`;
     const invitedId = await createTestUser(email, 'Test Davetli');
     const invited = await signIn(email);
-    const roleCheck = await db.query(`select role from public.profiles where id = $1`, [invitedId]);
-    expect(roleCheck.rows[0].role).toBe('invited');
+    const playerOfInvited = players[4].id;
+    await db.query(`update public.profiles set league_id = $1, player_id = $2, role = 'manager' where id = $3`, [leagueId, playerOfInvited, invitedId]);
+    await db.query(`insert into public.league_members (league_id, user_id, role, is_active) values ($1, $2, 'manager', true)`, [leagueId, invitedId]);
+    const codeRow = await db.query(`select code from public.login_codes where player_id = $1`, [playerOfInvited]);
+    const loginCode = codeRow.rows[0].code as string;
+    expect(loginCode).toMatch(/^[A-Z0-9]{10}$/);
 
-    const wrongPhrase = await invited.rpc('delete_my_account', { p_password: PASSWORD, p_confirmation: 'SIL' });
+    const wrongPhrase = await invited.rpc('delete_my_account', { p_code: loginCode, p_confirmation: 'SIL' });
     expect(wrongPhrase.error).not.toBeNull();
     expect(wrongPhrase.error?.message).toContain('HESABIMI SIL');
 
-    const wrongPassword = await invited.rpc('delete_my_account', { p_password: 'yanlis-sifre', p_confirmation: 'HESABIMI SIL' });
-    expect(wrongPassword.error).not.toBeNull();
-    expect(wrongPassword.error?.message).toContain('doğrulanamadı');
+    const wrongCode = await invited.rpc('delete_my_account', { p_code: 'YANLISKOD1', p_confirmation: 'HESABIMI SIL' });
+    expect(wrongCode.error).not.toBeNull();
+    expect(wrongCode.error?.message).toContain('doğrulanamadı');
 
-    // Turkish lowercase confirmation is normalized by both the preflight and the delete RPC.
-    const preflight = await rpcOk<{ ok: boolean }>(invited, 'verify_account_deletion', { p_password: PASSWORD, p_confirmation: 'hesabımı sil' });
+    // Lowercase confirmation, lowercase code and spaces are normalized by both RPCs.
+    const spacedCode = `${loginCode.slice(0, 5).toLowerCase()} ${loginCode.slice(5).toLowerCase()}`;
+    const preflight = await rpcOk<{ ok: boolean }>(invited, 'verify_account_deletion', { p_code: spacedCode, p_confirmation: 'hesabımı sil' });
     expect(preflight.ok).toBe(true);
-    const deleted = await rpcOk<{ deleted: boolean }>(invited, 'delete_my_account', { p_password: PASSWORD, p_confirmation: 'hesabımı sil' });
+    const deleted = await rpcOk<{ deleted: boolean; deleted_login_codes: number }>(invited, 'delete_my_account', { p_code: spacedCode, p_confirmation: 'hesabımı sil' });
     expect(deleted.deleted).toBe(true);
+    expect(deleted.deleted_login_codes).toBe(1);
     const authLeft = await db.query(`select count(*)::int as c from auth.users where id = $1`, [invitedId]);
     expect(authLeft.rows[0].c).toBe(0);
     const profileLeft = await db.query(`select count(*)::int as c from public.profiles where id = $1`, [invitedId]);
     expect(profileLeft.rows[0].c).toBe(0);
+    const codeLeft = await db.query(`select count(*)::int as c from public.login_codes where player_id = $1`, [playerOfInvited]);
+    expect(codeLeft.rows[0].c).toBe(0);
+  });
+
+  it('hesap silme: davetli hesabı olmayan kodsuz profil silinemez', async () => {
+    const email = `baklava-db-nocode-${suffix}@example.com`;
+    const noCodeId = await createTestUser(email, 'Test Kodsuz');
+    const noCode = await signIn(email);
+
+    const missingCode = await noCode.rpc('delete_my_account', { p_code: 'ABC1234567', p_confirmation: 'HESABIMI SIL' });
+    expect(missingCode.error).not.toBeNull();
+    expect(missingCode.error?.message).toContain('giriş kodu bulunamadı');
+    const stillThere = await db.query(`select count(*)::int as c from public.profiles where id = $1`, [noCodeId]);
+    expect(stillThere.rows[0].c).toBe(1);
   });
 
   it('hesap silme: tek yönetici, başka aktif üyeler varken hesabını silemez', async () => {
-    const error = await rpcExpectError(admin, 'delete_my_account', { p_password: PASSWORD, p_confirmation: 'HESABIMI SIL' });
+    const adminCodeRow = await db.query(`select code from public.login_codes where player_id = $1`, [players[0].id]);
+    const error = await rpcExpectError(admin, 'delete_my_account', { p_code: adminCodeRow.rows[0].code, p_confirmation: 'HESABIMI SIL' });
     expect(error.message).toContain('yönetici');
     const adminStillThere = await db.query(`select count(*)::int as c from public.profiles where id = $1`, [adminId]);
     expect(adminStillThere.rows[0].c).toBe(1);
@@ -1009,6 +1030,8 @@ describe('Baklava United FC — kabul ve güvenlik testleri', () => {
 
   it('hesap silme: menajer hesabı tüm kişisel verileri ve geçmiş kayıtlardaki adını kalıcı olarak siler', async () => {
     const playerOfC = players[3].id;
+    const codeRowC = await db.query(`select code from public.login_codes where player_id = $1`, [playerOfC]);
+    const loginCodeC = codeRowC.rows[0].code as string;
     const token = `ExponentPushToken[deletion-test-${suffix}]`;
     await rpcOk(managerC, 'register_push_token', { p_expo_push_token: token, p_platform: 'ios', p_device_name: 'Silme testi cihazı' });
     const avatarPath = `${managerCId}/avatar-test.jpg`;
@@ -1037,10 +1060,10 @@ describe('Baklava United FC — kabul ve güvenlik testleri', () => {
     const teamIds = (await db.query(`select id from public.fantasy_teams where user_id = $1`, [managerCId])).rows.map((row) => row.id as string);
 
     // Preflight rejects wrong credentials without deleting the avatar or the account.
-    const wrongVerifyPassword = await managerC.rpc('verify_account_deletion', { p_password: 'yanlis-sifre', p_confirmation: 'HESABIMI SIL' });
-    expect(wrongVerifyPassword.error).not.toBeNull();
-    expect(wrongVerifyPassword.error?.message).toContain('doğrulanamadı');
-    const wrongVerifyPhrase = await managerC.rpc('verify_account_deletion', { p_password: PASSWORD, p_confirmation: 'EMIN DEGILIM' });
+    const wrongVerifyCode = await managerC.rpc('verify_account_deletion', { p_code: 'YANLISKOD1', p_confirmation: 'HESABIMI SIL' });
+    expect(wrongVerifyCode.error).not.toBeNull();
+    expect(wrongVerifyCode.error?.message).toContain('doğrulanamadı');
+    const wrongVerifyPhrase = await managerC.rpc('verify_account_deletion', { p_code: loginCodeC, p_confirmation: 'EMIN DEGILIM' });
     expect(wrongVerifyPhrase.error).not.toBeNull();
     expect(wrongVerifyPhrase.error?.message).toContain('HESABIMI SIL');
     const unchanged = await db.query(
@@ -1054,22 +1077,22 @@ describe('Baklava United FC — kabul ve güvenlik testleri', () => {
     expect(unchanged.rows[0].teams).toBe(before.rows[0].teams);
     expect(unchanged.rows[0].avatars).toBe(1);
 
-    const verifyOk = await rpcOk<{ ok: boolean }>(managerC, 'verify_account_deletion', { p_password: PASSWORD, p_confirmation: 'HESABIMI SIL' });
+    const verifyOk = await rpcOk<{ ok: boolean }>(managerC, 'verify_account_deletion', { p_code: loginCodeC, p_confirmation: 'HESABIMI SIL' });
     expect(verifyOk.ok).toBe(true);
     const stillThere = await db.query(`select count(*)::int as c from public.profiles where id = $1`, [managerCId]);
     expect(stillThere.rows[0].c).toBe(1);
 
-    const wrongPassword = await managerC.rpc('delete_my_account', { p_password: 'yanlis-sifre', p_confirmation: 'HESABIMI SIL' });
-    expect(wrongPassword.error).not.toBeNull();
-    expect(wrongPassword.error?.message).toContain('doğrulanamadı');
-    const wrongPhrase = await managerC.rpc('delete_my_account', { p_password: PASSWORD, p_confirmation: 'EMIN DEGILIM' });
+    const wrongCode = await managerC.rpc('delete_my_account', { p_code: 'YANLISKOD1', p_confirmation: 'HESABIMI SIL' });
+    expect(wrongCode.error).not.toBeNull();
+    expect(wrongCode.error?.message).toContain('doğrulanamadı');
+    const wrongPhrase = await managerC.rpc('delete_my_account', { p_code: loginCodeC, p_confirmation: 'EMIN DEGILIM' });
     expect(wrongPhrase.error).not.toBeNull();
     expect(wrongPhrase.error?.message).toContain('HESABIMI SIL');
 
-    const result = await rpcOk<{ deleted: boolean; fantasy_teams: number; snapshots: number; player_scores: number; notifications: number; push_tokens: number; avatar_objects: number; scrubbed_calculations: number; deleted_awards: number; removed_audit_entries: number }>(
+    const result = await rpcOk<{ deleted: boolean; fantasy_teams: number; snapshots: number; player_scores: number; notifications: number; push_tokens: number; avatar_objects: number; scrubbed_calculations: number; deleted_awards: number; removed_audit_entries: number; deleted_login_codes: number }>(
       managerC,
       'delete_my_account',
-      { p_password: PASSWORD, p_confirmation: 'HESABIMI SIL' },
+      { p_code: loginCodeC, p_confirmation: 'HESABIMI SIL' },
     );
     expect(result.deleted).toBe(true);
     expect(result.fantasy_teams).toBe(before.rows[0].teams);
@@ -1081,6 +1104,7 @@ describe('Baklava United FC — kabul ve güvenlik testleri', () => {
     expect(result.scrubbed_calculations).toBe(before.rows[0].calculations);
     expect(result.deleted_awards).toBeGreaterThan(0);
     expect(result.removed_audit_entries).toBeGreaterThan(0);
+    expect(result.deleted_login_codes).toBe(1);
 
     // Auth account, profile, membership and all user-owned rows are gone.
     const leftovers = await db.query(
@@ -1097,6 +1121,7 @@ describe('Baklava United FC — kabul ve güvenlik testleri', () => {
          (select count(*)::int from public.fantasy_picks where fantasy_team_id = any($2::uuid[])) as picks,
          (select count(*)::int from storage.objects where bucket_id = 'avatars' and split_part(name, '/', 1) = $1::text) as avatars,
          (select count(*)::int from public.invitations where lower(email) = lower($3)) as invitations,
+         (select count(*)::int from public.login_codes where player_id = $4) as login_codes,
          (select count(*)::int from public.profiles where player_id = $4) as linked_player`,
       [managerCId, teamIds, managerCEmail, playerOfC],
     );
