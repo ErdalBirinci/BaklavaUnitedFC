@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert } from '@/lib/alert';
 import * as Clipboard from 'expo-clipboard';
 import {
   Avatar,

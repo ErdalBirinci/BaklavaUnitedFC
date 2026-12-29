@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert } from '@/lib/alert';
 import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
 import {

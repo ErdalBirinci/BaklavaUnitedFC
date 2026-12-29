@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { Alert } from '@/lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, Input, Notice, SectionTitle } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';

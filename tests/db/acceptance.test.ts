@@ -109,6 +109,9 @@ beforeAll(async () => {
   if (!url || !anonKey || !serviceKey || !dbUrl) {
     throw new Error('DB testleri için EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY ve SUPABASE_DB_URL gerekli. .env dosyasını doldurun.');
   }
+  if (!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(url)) {
+    throw new Error('DB kabul testleri yalnızca yerel Supabase adresine karşı çalıştırılabilir; hosted projeye zarar vermemek için durduruldu.');
+  }
 
   db = new Client({ connectionString: dbUrl });
   await db.connect();
