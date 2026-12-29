@@ -67,11 +67,13 @@ export default function AdminOverviewScreen() {
     if (!data) return [];
     const pendingApproval = data.matches.filter((match) => match.status === 'pending_approval').length;
     const statsWaiting = data.matches.filter((match) => ['rosters_locked', 'in_progress', 'stats_pending', 'pending_approval'].includes(match.status)).length;
+    const liveMatches = data.matches.filter((match) => match.status === 'in_progress').length;
     return [
       { key: 'users', title: 'Kullanıcı Yönetimi', subtitle: 'Üyeler, roller ve giriş kodları', icon: 'people-outline', route: '/admin/kullanicilar' },
       { key: 'players', title: 'Oyuncu Yönetimi', subtitle: '26 kişilik futbolcu havuzu', icon: 'shirt-outline', route: '/admin/oyuncular' },
       { key: 'matches', title: 'Haftalık Maçlar', subtitle: 'Maç oluştur, durum yönet', icon: 'calendar-outline', route: '/admin/maclar' },
       { key: 'official', title: 'Resmi Kadrolar', subtitle: 'Haftalık A/B kadrosu ve skor girişi', icon: 'clipboard-outline', route: '/admin/resmi-kadrolar' },
+      { key: 'live', title: 'Canlı Maç Takibi', subtitle: 'Gol, asist ve skor takibi', icon: 'pulse-outline', route: '/admin/canli-mac', badge: liveMatches, badgeTone: 'green' },
       { key: 'stats', title: 'İstatistik Girişi', subtitle: 'Katılım, gol, asist, skor', icon: 'create-outline', route: '/admin/istatistik', badge: statsWaiting, badgeTone: 'info' },
       { key: 'approval', title: 'Maç Onayı', subtitle: 'Onayla, puanları yayınla', icon: 'checkmark-done-outline', route: '/admin/onay', badge: pendingApproval, badgeTone: 'warning' },
       { key: 'fantasy', title: 'Fantasy Kadroları', subtitle: 'Tüm yöneticilerin kadroları', icon: 'git-branch-outline', route: '/admin/kadrolar' },

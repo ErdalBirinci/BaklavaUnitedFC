@@ -402,6 +402,7 @@ export default function AdminMatchesScreen() {
                   ) : null}
                   {['rosters_locked', 'in_progress', 'stats_pending'].includes(match.status) ? (
                     <>
+                      <Button title="Canlı Takip" icon="pulse-outline" variant="goldOutline" size="sm" fullWidth={false} onPress={() => router.push({ pathname: '/admin/canli-mac', params: { matchId: match.id } })} />
                       <Button title="İstatistik Gir" icon="create-outline" size="sm" fullWidth={false} onPress={() => router.push({ pathname: '/admin/istatistik', params: { matchId: match.id } })} />
                       {match.status !== 'stats_pending' ? (
                         <Button title="İstatistik Bekleniyor" icon="hourglass-outline" variant="secondary" size="sm" fullWidth={false} onPress={() => changeStatus(match, 'stats_pending')} loading={busy} disabled={busy} />

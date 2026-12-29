@@ -1017,6 +1017,93 @@ describe('Baklava United FC — kabul ve güvenlik testleri', () => {
     expect(auditRow.rows[0].c).toBeGreaterThanOrEqual(3);
   });
 
+  it('canlı maç takibi: gol skoru artırır, asist ayrı sayılır, geri alma ve skor kaydı çalışır', async () => {
+    const p = players.map((player) => player.id);
+    const [, , , friday4] = futureFridays(4);
+    const created = await rpcOk<{ id: string }>(admin, 'admin_create_match', {
+      p_season_id: seasonId,
+      p_week_number: 4,
+      p_match_date: friday4.toISOString(),
+      p_team_a_name: 'Canlı Takip A',
+      p_team_b_name: 'Canlı Takip B',
+      p_notes: 'Canlı takip DB test hafta 4',
+    });
+    const match4Id = created.id;
+    await setDeadlineInPast(match4Id);
+    await rpcOk(admin, 'process_roster_deadlines');
+
+    const lineupA = p.slice(0, 7).map((id) => ({ player_id: id, team_side: 'A' }));
+    const lineupB = p.slice(7, 14).map((id) => ({ player_id: id, team_side: 'B' }));
+    await rpcOk(admin, 'admin_save_official_lineup', {
+      p_match_id: match4Id,
+      p_team_a_score: 0,
+      p_team_b_score: 0,
+      p_players: [...lineupA, ...lineupB],
+    });
+
+    type LiveResult = { goals: number; assists: number; applied: number; score_a: number; score_b: number; team_side: string };
+
+    // Only admins can track live events; the player must be in the official lineup.
+    const managerEvent = await rpcExpectError(managerA, 'admin_live_match_event', { p_match_id: match4Id, p_player_id: p[0], p_field: 'goals', p_delta: 1 });
+    expect(managerEvent.message).toContain('yönetici');
+    const badField = await rpcExpectError(admin, 'admin_live_match_event', { p_match_id: match4Id, p_player_id: p[0], p_field: 'shots', p_delta: 1 });
+    expect(badField.message).toContain('gol veya asist');
+    const badDelta = await rpcExpectError(admin, 'admin_live_match_event', { p_match_id: match4Id, p_player_id: p[0], p_field: 'goals', p_delta: 2 });
+    expect(badDelta.message).toContain('birer birer');
+    const notInLineup = await rpcExpectError(admin, 'admin_live_match_event', { p_match_id: match4Id, p_player_id: p[15], p_field: 'goals', p_delta: 1 });
+    expect(notInLineup.message).toContain('resmi kadrosunda değil');
+
+    // A goal increments the player's goals and the team's score together.
+    const goal1 = await rpcOk<LiveResult>(admin, 'admin_live_match_event', { p_match_id: match4Id, p_player_id: p[0], p_field: 'goals', p_delta: 1 });
+    expect(goal1).toMatchObject({ goals: 1, assists: 0, applied: 1, score_a: 1, score_b: 0, team_side: 'A' });
+    const assist1 = await rpcOk<LiveResult>(admin, 'admin_live_match_event', { p_match_id: match4Id, p_player_id: p[1], p_field: 'assists', p_delta: 1 });
+    expect(assist1).toMatchObject({ goals: 0, assists: 1, applied: 1, score_a: 1, score_b: 0, team_side: 'A' });
+    const goalB = await rpcOk<LiveResult>(admin, 'admin_live_match_event', { p_match_id: match4Id, p_player_id: p[7], p_field: 'goals', p_delta: 1 });
+    expect(goalB).toMatchObject({ goals: 1, score_a: 1, score_b: 1, team_side: 'B' });
+
+    const rows = await db.query(
+      `select player_id, goals, assists from public.player_match_stats where match_id = $1 and player_id = any($2::uuid[])`,
+      [match4Id, [p[0], p[1], p[7]]],
+    );
+    const statMap = new Map(rows.rows.map((row) => [row.player_id as string, row]));
+    expect(statMap.get(p[0])).toMatchObject({ goals: 1, assists: 0 });
+    expect(statMap.get(p[1])).toMatchObject({ goals: 0, assists: 1 });
+    expect(statMap.get(p[7])).toMatchObject({ goals: 1, assists: 0 });
+    const scores = await db.query(`select side, score from public.match_teams where match_id = $1 order by side`, [match4Id]);
+    expect(scores.rows).toEqual([{ side: 'A', score: 1 }, { side: 'B', score: 1 }]);
+
+    // Undo works; going below zero clamps to zero without changing the score.
+    const undoGoal = await rpcOk<LiveResult>(admin, 'admin_live_match_event', { p_match_id: match4Id, p_player_id: p[0], p_field: 'goals', p_delta: -1 });
+    expect(undoGoal).toMatchObject({ goals: 0, applied: -1, score_a: 0, score_b: 1 });
+    const clampGoal = await rpcOk<LiveResult>(admin, 'admin_live_match_event', { p_match_id: match4Id, p_player_id: p[0], p_field: 'goals', p_delta: -1 });
+    expect(clampGoal).toMatchObject({ goals: 0, applied: 0, score_a: 0, score_b: 1 });
+
+    // Direct score entry is validated and admin-only.
+    const managerScore = await rpcExpectError(managerA, 'admin_set_live_score', { p_match_id: match4Id, p_team_a_score: 2, p_team_b_score: 1 });
+    expect(managerScore.message).toContain('yönetici');
+    const badScore = await rpcExpectError(admin, 'admin_set_live_score', { p_match_id: match4Id, p_team_a_score: 120, p_team_b_score: 1 });
+    expect(badScore.message).toContain('0 ile 99');
+    const scoreSaved = await rpcOk<{ score_a: number; score_b: number; goals_a: number; goals_b: number; goals_match: boolean }>(admin, 'admin_set_live_score', {
+      p_match_id: match4Id,
+      p_team_a_score: 2,
+      p_team_b_score: 1,
+    });
+    expect(scoreSaved).toMatchObject({ score_a: 2, score_b: 1, goals_a: 0, goals_b: 1, goals_match: false });
+    const scoreRows = await db.query(`select side, score from public.match_teams where match_id = $1 order by side`, [match4Id]);
+    expect(scoreRows.rows).toEqual([{ side: 'A', score: 2 }, { side: 'B', score: 1 }]);
+
+    // Completed matches cannot be tracked live.
+    const completedEvent = await rpcExpectError(admin, 'admin_live_match_event', { p_match_id: match1Id, p_player_id: p[0], p_field: 'goals', p_delta: 1 });
+    expect(completedEvent.message).toContain('kadro kilidi');
+    const completedScore = await rpcExpectError(admin, 'admin_set_live_score', { p_match_id: match1Id, p_team_a_score: 1, p_team_b_score: 1 });
+    expect(completedScore.message).toContain('kadro kilidi');
+
+    const auditEvents = await db.query(`select count(*)::int as c from public.audit_logs where league_id = $1 and action = 'match.live_event' and entity_id = $2`, [leagueId, match4Id]);
+    expect(auditEvents.rows[0].c).toBe(4);
+    const auditScore = await db.query(`select count(*)::int as c from public.audit_logs where league_id = $1 and action = 'match.live_score' and entity_id = $2`, [leagueId, match4Id]);
+    expect(auditScore.rows[0].c).toBe(1);
+  });
+
   it('hesap silme: bağlı hesap giriş kodu ve onay metniyle kendini silebilir; hatalı onay/kod reddedilir', async () => {
     const email = `baklava-db-invited-${suffix}@example.com`;
     const invitedId = await createTestUser(email, 'Test Davetli');
