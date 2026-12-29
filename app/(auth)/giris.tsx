@@ -27,15 +27,8 @@ export default function WelcomeScreen() {
       </View>
 
       <View style={styles.actions}>
-        <Button title="Giriş Yap" icon="log-in-outline" onPress={() => router.push('/(auth)/giris-yap')} />
-        <Button
-          title="Davet Kodu ile Kayıt Ol"
-          icon="ticket-outline"
-          variant="goldOutline"
-          onPress={() => router.push('/(auth)/kayit-ol')}
-          style={{ marginTop: spacing.sm }}
-        />
-        <Text style={styles.note}>Lig yalnızca davetli üyelere açıktır. Kayıt için size özel davet kodu gerekir.</Text>
+        <Button title="Giriş Kodu ile Giriş Yap" icon="key-outline" onPress={() => router.push('/(auth)/giris-yap')} />
+        <Text style={styles.note}>Lig yalnızca davetli üyelere açıktır. Sana verilen giriş kodunu bir kez gir; bu cihazda oturumun açık kalır.</Text>
       </View>
 
       <View style={styles.facts}>

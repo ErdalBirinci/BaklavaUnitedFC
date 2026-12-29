@@ -1,42 +1,61 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AuthHeader, AuthScaffold } from '@/components/AuthScaffold';
 import { Button, Input, Notice } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { getErrorMessage, isNetworkError } from '@/lib/errors';
-import { isValidEmail } from '@/lib/validation';
-import { colors, spacing, type } from '@/lib/theme';
+import { normalizeInviteCode, validateInviteCode } from '@/lib/validation';
+import { spacing } from '@/lib/theme';
+
+interface CodeLoginResponse {
+  ok?: boolean;
+  token_hash?: string;
+  error?: string;
+}
 
 export default function LoginScreen() {
   const router = useRouter();
   const { refreshProfile } = useAuth();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const submit = async () => {
-    const nextErrors: { email?: string; password?: string } = {};
-    if (!isValidEmail(email)) nextErrors.email = 'Geçerli bir e-posta adresi girin.';
-    if (!password) nextErrors.password = 'Şifrenizi girin.';
-    setErrors(nextErrors);
+    const normalizedCode = normalizeInviteCode(code);
+    const codeError = validateInviteCode(normalizedCode);
+    setError(codeError);
     setServerError(null);
-    if (Object.keys(nextErrors).length > 0) return;
+    if (codeError) return;
 
     setSubmitting(true);
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
-      if (error) throw error;
-      // Auth state change loads the profile; the root navigator routes by role.
+      const { data, error: functionError } = await supabase.functions.invoke('code-login', {
+        body: { code: normalizedCode },
+      });
+      if (functionError) throw functionError;
+
+      const result = (data ?? {}) as CodeLoginResponse;
+      if (!result.ok || !result.token_hash) {
+        setServerError(result.error ?? 'Giriş kodu doğrulanamadı. Kodu kontrol edip tekrar deneyin.');
+        setSubmitting(false);
+        return;
+      }
+
+      const { error: verifyError } = await supabase.auth.verifyOtp({
+        token_hash: result.token_hash,
+        type: 'magiclink',
+      });
+      if (verifyError) throw verifyError;
+
       await refreshProfile();
-    } catch (error) {
+      router.replace('/(tabs)');
+    } catch (err) {
       setServerError(
-        isNetworkError(error)
+        isNetworkError(err)
           ? 'Sunucuya bağlanılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.'
-          : getErrorMessage(error, 'Giriş yapılamadı. Bilgilerinizi kontrol edin.'),
+          : getErrorMessage(err, 'Giriş yapılamadı. Kodu kontrol edip tekrar deneyin.'),
       );
       setSubmitting(false);
     }
@@ -44,60 +63,32 @@ export default function LoginScreen() {
 
   return (
     <AuthScaffold>
-      <AuthHeader title="Giriş Yap" subtitle="Takımına ve lige geri dön." />
+      <AuthHeader title="Giriş Yap" subtitle="Sana verilen giriş kodunu gir." />
 
       {serverError ? <Notice tone="danger" icon="alert-circle-outline" message={serverError} /> : null}
 
-      <Input
-        label="E-posta Adresi"
-        value={email}
-        onChangeText={setEmail}
-        placeholder="ornek@eposta.com"
-        keyboardType="email-address"
-        autoCapitalize="none"
-        autoComplete="email"
-        textContentType="emailAddress"
-        icon="mail-outline"
-        error={errors.email}
-        returnKeyType="next"
+      <Notice
+        tone="gold"
+        icon="key-outline"
+        message="Bu cihazda bir kez kodla giriş yaptıktan sonra oturumun açık kalır; uygulamayı tekrar açtığında kod sorulmaz."
       />
+
       <Input
-        label="Şifre"
-        value={password}
-        onChangeText={setPassword}
-        placeholder="Şifrenizi girin"
-        secure
-        autoComplete="password"
-        textContentType="password"
-        icon="lock-closed-outline"
-        error={errors.password}
+        label="Giriş Kodu"
+        value={code}
+        onChangeText={(text) => setCode(normalizeInviteCode(text))}
+        placeholder="10 karakterlik kod"
+        autoCapitalize="characters"
+        autoComplete="one-time-code"
+        icon="key-outline"
+        error={error}
+        maxLength={10}
+        helper="Kod büyük harf ve rakamlardan oluşur. Kodu ligin yöneticisinden alabilirsin."
         returnKeyType="done"
         onSubmitEditing={submit}
       />
 
       <Button title="Giriş Yap" icon="log-in-outline" onPress={submit} loading={submitting} style={{ marginTop: spacing.sm }} />
-
-      <Pressable
-        onPress={() => router.push('/(auth)/sifremi-unuttum')}
-        style={styles.linkRow}
-        accessibilityRole="button"
-        accessibilityLabel="Şifremi unuttum"
-      >
-        <Text style={styles.link}>Şifremi unuttum</Text>
-      </Pressable>
-
-      <View style={styles.footer}>
-        <Text style={type.bodyMuted}>Henüz hesabın yok mu?</Text>
-        <Pressable onPress={() => router.push('/(auth)/kayit-ol')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Davet kodu ile kayıt ol">
-          <Text style={[styles.link, { marginLeft: 6 }]}>Davet kodu ile kayıt ol</Text>
-        </Pressable>
-      </View>
     </AuthScaffold>
   );
 }
-
-const styles = StyleSheet.create({
-  linkRow: { alignSelf: 'center', paddingVertical: spacing.md, paddingHorizontal: spacing.sm },
-  link: { color: colors.gold, fontSize: 14, fontFamily: 'System', fontWeight: '700' },
-  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: spacing.md, flexWrap: 'wrap' },
-});

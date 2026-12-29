@@ -20,7 +20,7 @@ export function normalizeInviteCode(code: string): string {
 }
 
 export function validateInviteCode(code: string): string | null {
-  if (!code.trim()) return 'Davet kodu gerekli.';
-  if (code.trim().length !== 10) return 'Davet kodu 10 karakter olmalıdır.';
+  if (!code.trim()) return 'Giriş kodu gerekli.';
+  if (code.trim().length !== 10) return 'Giriş kodu 10 karakter olmalıdır.';
   return null;
 }

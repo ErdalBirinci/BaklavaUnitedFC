@@ -71,6 +71,15 @@ export interface Player {
   updated_at?: string;
 }
 
+export interface LoginCode {
+  id: string;
+  league_id: string;
+  player_id: string;
+  code: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
 export interface MatchTeam {
   id?: string;
   match_id?: string;

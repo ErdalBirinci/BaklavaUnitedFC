@@ -24,37 +24,42 @@ import { supabase } from '@/lib/supabase';
 import { getErrorMessage } from '@/lib/errors';
 import { isValidEmail } from '@/lib/validation';
 import { colors, font, radius, spacing, type } from '@/lib/theme';
-import type { Invitation, Player, Profile } from '@/lib/types';
+import type { Invitation, LoginCode, Player, Profile } from '@/lib/types';
 import { formatShortDateTimeTR, invitationStatus, roleLabel } from '@/lib/format';
 
 interface UsersData {
   profiles: Profile[];
   players: Player[];
   invitations: Invitation[];
+  loginCodes: LoginCode[];
 }
 
 async function loadUsersData(): Promise<UsersData> {
-  const [profilesRes, playersRes, invitationsRes] = await Promise.all([
+  const [profilesRes, playersRes, invitationsRes, loginCodesRes] = await Promise.all([
     supabase.from('profiles').select('*').not('league_id', 'is', null),
     supabase.from('players').select('*').order('jersey_number'),
     supabase.from('invitations').select('*').order('created_at', { ascending: false }),
+    supabase.from('login_codes').select('*').order('created_at', { ascending: true }),
   ]);
   if (profilesRes.error) throw profilesRes.error;
   if (playersRes.error) throw playersRes.error;
   if (invitationsRes.error) throw invitationsRes.error;
+  if (loginCodesRes.error) throw loginCodesRes.error;
   return {
     profiles: (profilesRes.data ?? []) as Profile[],
     players: (playersRes.data ?? []) as Player[],
     invitations: (invitationsRes.data ?? []) as Invitation[],
+    loginCodes: (loginCodesRes.data ?? []) as LoginCode[],
   };
 }
 
 export default function AdminUsersScreen() {
   const { profile: me } = useAuth();
   const { data, loading, error, refreshing, refresh, stale } = useQuery<UsersData>('admin-users', loadUsersData);
-  const [tab, setTab] = useState<'members' | 'invitations'>('members');
+  const [tab, setTab] = useState<'members' | 'codes' | 'invitations'>('members');
   const [formOpen, setFormOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [codesBusy, setCodesBusy] = useState(false);
   const [createdInvite, setCreatedInvite] = useState<{ code: string; email: string } | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [formBusy, setFormBusy] = useState(false);
@@ -68,6 +73,25 @@ export default function AdminUsersScreen() {
     for (const player of data?.players ?? []) map[player.id] = player;
     return map;
   }, [data?.players]);
+
+  const codeByPlayerId = useMemo(() => {
+    const map: Record<string, LoginCode> = {};
+    for (const loginCode of data?.loginCodes ?? []) map[loginCode.player_id] = loginCode;
+    return map;
+  }, [data?.loginCodes]);
+
+  const generateMissingCodes = async () => {
+    setCodesBusy(true);
+    try {
+      const { error: rpcError } = await supabase.rpc('admin_generate_login_codes');
+      if (rpcError) throw rpcError;
+      await refresh();
+    } catch (err) {
+      Alert.alert('Kodlar Oluşturulamadı', getErrorMessage(err));
+    } finally {
+      setCodesBusy(false);
+    }
+  };
 
   const members = useMemo(
     () =>
@@ -132,7 +156,7 @@ export default function AdminUsersScreen() {
 
   const copyCode = async (code: string) => {
     await Clipboard.setStringAsync(code);
-    Alert.alert('Kopyalandı', 'Davet kodu panoya kopyalandı. Kodu üyeye kendi e-posta adresiyle birlikte iletebilirsin.');
+    Alert.alert('Kopyalandı', 'Giriş kodu panoya kopyalandı. Kodu kullanıcıya iletebilirsin.');
   };
 
   const changeRole = (target: Profile) => {
@@ -244,6 +268,7 @@ export default function AdminUsersScreen() {
 
         <View style={styles.tabRow}>
           <Button title={`Üyeler (${members.length})`} variant={tab === 'members' ? 'primary' : 'secondary'} size="sm" onPress={() => setTab('members')} style={{ flex: 1 }} />
+          <Button title={`Kodlar (${data.loginCodes.length})`} variant={tab === 'codes' ? 'primary' : 'secondary'} size="sm" onPress={() => setTab('codes')} style={{ flex: 1 }} />
           <Button title={`Davetler (${data.invitations.length})`} variant={tab === 'invitations' ? 'primary' : 'secondary'} size="sm" onPress={() => setTab('invitations')} style={{ flex: 1 }} />
         </View>
 
@@ -301,6 +326,58 @@ export default function AdminUsersScreen() {
                 </Card>
               );
             })}
+          </>
+        ) : tab === 'codes' ? (
+          <>
+            <Notice
+              tone="info"
+              icon="key-outline"
+              message="Her oyuncunun bir giriş kodu vardır. Kullanıcı yalnızca bu kodu girerek giriş yapar; aynı cihazda oturum açık kaldığı için kod tekrar sorulmaz."
+            />
+            <Button
+              title="Eksik Kodları Oluştur"
+              icon="key-outline"
+              variant="secondary"
+              onPress={generateMissingCodes}
+              loading={codesBusy}
+              disabled={codesBusy}
+              style={{ marginBottom: spacing.xs }}
+            />
+            {data.players.length === 0 ? (
+              <EmptyState icon="key-outline" title="Oyuncu yok" message="Giriş kodu oluşturmak için önce futbolcu ekleyin." />
+            ) : (
+              data.players.map((player) => {
+                const loginCode = codeByPlayerId[player.id];
+                const linkedMember = members.find((member) => member.player_id === player.id);
+                return (
+                  <Card key={player.id} style={{ marginBottom: spacing.xs }} padding={spacing.sm}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                      <View style={{ flex: 1, marginRight: spacing.xs }}>
+                        <Text style={type.h3} numberOfLines={1}>
+                          {player.jersey_number ? `#${player.jersey_number} · ` : ''}{player.full_name}
+                        </Text>
+                        <Text style={type.small} numberOfLines={1}>
+                          {player.is_active ? 'Aktif oyuncu' : 'Pasif oyuncu'}
+                          {linkedMember ? ` · ${linkedMember.full_name}${linkedMember.role === 'admin' ? ' (Yönetici)' : ''}` : ' · Henüz giriş yapılmadı'}
+                        </Text>
+                      </View>
+                      {loginCode ? <Badge label="Kod hazır" tone="green" size="sm" /> : <Badge label="Kod yok" tone="warning" size="sm" />}
+                    </View>
+                    {loginCode ? (
+                      <>
+                        <View style={styles.codeRow}>
+                          <Text style={type.small}>Giriş kodu:</Text>
+                          <Text selectable style={styles.inviteCode}>{loginCode.code}</Text>
+                        </View>
+                        <View style={styles.memberActions}>
+                          <Button title="Kodu Kopyala" icon="copy-outline" variant="secondary" size="sm" fullWidth={false} onPress={() => copyCode(loginCode.code)} />
+                        </View>
+                      </>
+                    ) : null}
+                  </Card>
+                );
+              })
+            )}
           </>
         ) : (
           <>
