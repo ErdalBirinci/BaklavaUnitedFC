@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert } from '@/lib/alert';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,26 +15,27 @@ import {
   ErrorState,
   IconButton,
   Input,
-  LoadingState,
   Notice,
   OfflineNotice,
   PlayerAvatar,
   Screen,
   SectionTitle,
+  SkeletonCards,
 } from '@/components/ui';
 import { Countdown } from '@/components/Countdown';
 import { Pitch } from '@/components/Pitch';
 import { useAuth } from '@/context/AuthContext';
 import { useQuery } from '@/hooks/useQuery';
 import { supabase } from '@/lib/supabase';
-import { getErrorMessage } from '@/lib/errors';
-import { validateSquadSelection } from '@/lib/fantasy';
+import { getErrorMessage, isNetworkError } from '@/lib/errors';
+import { suggestSquadPlayers, validateSquadSelection } from '@/lib/fantasy';
 import {
   POSITION_LABELS,
   POSITION_ORDER,
   formatDateTimeTR,
   formatDeadlineTR,
   formatPoints,
+  formatTimeTR,
   matchStatusLabel,
   matchStatusTone,
   positionLabel,
@@ -41,7 +43,15 @@ import {
   trLower,
 } from '@/lib/format';
 import { colors, font, radius, spacing, type } from '@/lib/theme';
-import type { FantasyPick, FantasyTeam, HomeDashboard, Match, Player, Position, TeamStatus } from '@/lib/types';
+import type { FantasyPick, FantasyTeam, HomeDashboard, Match, Player, PlayerMatchFantasyRow, PlayerSeasonStat, Position, TeamStatus } from '@/lib/types';
+
+interface PlayerFormSummary {
+  matchesPlayed: number;
+  avgPoints: number;
+  recentAvg: number | null;
+  goals: number;
+  assists: number;
+}
 
 interface TeamData {
   match: Match | null;
@@ -49,6 +59,12 @@ interface TeamData {
   team: FantasyTeam | null;
   picks: FantasyPick[];
   serverTime: string;
+  formByPlayer: Record<string, PlayerFormSummary>;
+  pointsByPlayer: Record<string, number>;
+}
+
+function draftStorageKey(matchId: string, userId: string): string {
+  return `baklava:squad-draft:${matchId}:${userId}`;
 }
 
 async function loadTeamData(): Promise<TeamData> {
@@ -59,7 +75,7 @@ async function loadTeamData(): Promise<TeamData> {
   const dashboard = dashboardResult.data as HomeDashboard;
   const currentId = dashboard.current_match?.id;
   if (!currentId) {
-    return { match: null, players: [], team: null, picks: [], serverTime: dashboard.server_time };
+    return { match: null, players: [], team: null, picks: [], serverTime: dashboard.server_time, formByPlayer: {}, pointsByPlayer: {} };
   }
 
   const [matchResult, playersResult, teamResult] = await Promise.all([
@@ -83,11 +99,68 @@ async function loadTeamData(): Promise<TeamData> {
     if (picksResult.error) throw picksResult.error;
     picks = (picksResult.data ?? []) as FantasyPick[];
   }
-  return { match, players, team, picks, serverTime: dashboard.server_time };
+
+  const formByPlayer: Record<string, PlayerFormSummary> = {};
+  const [statsResult, historyResult] = await Promise.all([
+    supabase.from('v_player_season_stats').select('*').eq('season_id', match.season_id),
+    supabase.from('v_player_match_fantasy').select('*').eq('season_id', match.season_id).order('match_date', { ascending: false }),
+  ]);
+  if (statsResult.error) throw statsResult.error;
+  if (historyResult.error) throw historyResult.error;
+  for (const stat of (statsResult.data ?? []) as PlayerSeasonStat[]) {
+    formByPlayer[stat.player_id] = {
+      matchesPlayed: stat.matches_played,
+      avgPoints: Number(stat.avg_fantasy_points ?? 0),
+      recentAvg: null,
+      goals: stat.goals,
+      assists: stat.assists,
+    };
+  }
+  const recentByPlayer: Record<string, number[]> = {};
+  for (const row of (historyResult.data ?? []) as PlayerMatchFantasyRow[]) {
+    if (!row.participated) continue;
+    const list = recentByPlayer[row.player_id] ?? [];
+    if (list.length < 3) {
+      list.push(Number(row.base_points ?? 0));
+      recentByPlayer[row.player_id] = list;
+    }
+  }
+  for (const [playerId, values] of Object.entries(recentByPlayer)) {
+    const avg = values.length > 0 ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+    formByPlayer[playerId] = {
+      ...(formByPlayer[playerId] ?? { matchesPlayed: values.length, avgPoints: avg ?? 0, goals: 0, assists: 0 }),
+      recentAvg: avg,
+    };
+  }
+
+  const pointsByPlayer: Record<string, number> = {};
+  if (match.status === 'completed' && team && picks.length > 0) {
+    const calcResult = await supabase
+      .from('fantasy_score_calculations')
+      .select('id')
+      .eq('match_id', currentId)
+      .eq('status', 'published')
+      .maybeSingle();
+    if (calcResult.error) throw calcResult.error;
+    if (calcResult.data?.id) {
+      const scoresResult = await supabase
+        .from('fantasy_player_scores')
+        .select('player_id, final_points')
+        .eq('calculation_id', calcResult.data.id)
+        .eq('user_id', dashboard.profile.id);
+      if (scoresResult.error) throw scoresResult.error;
+      for (const score of scoresResult.data ?? []) {
+        pointsByPlayer[score.player_id as string] = Number(score.final_points ?? 0);
+      }
+    }
+  }
+
+  return { match, players, team, picks, serverTime: dashboard.server_time, formByPlayer, pointsByPlayer };
 }
 
 function PoolPlayerCard({
   player,
+  form,
   selected,
   isCaptain,
   selectionFull,
@@ -97,6 +170,7 @@ function PoolPlayerCard({
   onOpen,
 }: {
   player: Player;
+  form?: PlayerFormSummary;
   selected: boolean;
   isCaptain: boolean;
   selectionFull: boolean;
@@ -127,6 +201,14 @@ function PoolPlayerCard({
           <Badge label={selected ? 'Kadroda' : positionLabel(player.position)} tone={selected ? 'green' : 'muted'} />
         )}
       </View>
+      {form ? (
+        <View style={styles.formRow}>
+          <Ionicons name="stats-chart-outline" size={12} color={colors.goldSoft} />
+          <Text style={styles.formText}>
+            Ort. {formatPoints(form.avgPoints)} puan · Son 3: {form.recentAvg === null ? '—' : formatPoints(form.recentAvg)} · {form.goals} gol · {form.assists} asist
+          </Text>
+        </View>
+      ) : null}
       {canEdit && selected ? (
         <View style={styles.poolSelectedRow}>
           <Button
@@ -159,6 +241,12 @@ export default function TeamScreen() {
   const [captainId, setCaptainId] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState<'draft' | 'submit' | null>(null);
+  const [autoSaving, setAutoSaving] = useState(false);
+  const [autoSaveError, setAutoSaveError] = useState<string | null>(null);
+  const [autoSavedAt, setAutoSavedAt] = useState<number | null>(null);
+  const [autoSaveTick, setAutoSaveTick] = useState(0);
+  const autoSavingRef = useRef(false);
+  const autoSavePromiseRef = useRef<Promise<void> | null>(null);
   const [search, setSearch] = useState('');
   const [positionFilter, setPositionFilter] = useState<Position | 'ALL'>('ALL');
 
@@ -166,18 +254,117 @@ export default function TeamScreen() {
   const team = data?.team ?? null;
   const teamStatus: TeamStatus = team?.status ?? 'none';
   const canEdit = match?.status === 'scheduled';
+  const formByPlayer = data?.formByPlayer ?? {};
 
   const matchId = match?.id ?? null;
   const picksSignature = data ? `${data.picks.map((pick) => `${pick.player_id}:${pick.is_captain ? '1' : '0'}`).join('|')}|${data.team?.status ?? 'none'}` : '';
+  const selectionRef = useRef({ ids: selected, captainId });
+  selectionRef.current = { ids: selected, captainId };
 
   useEffect(() => {
     if (!data?.match) return;
+    let cancelled = false;
     const sortedPicks = [...data.picks].sort((a, b) => a.pick_order - b.pick_order);
-    setSelected(sortedPicks.map((pick) => pick.player_id));
-    setCaptainId(sortedPicks.find((pick) => pick.is_captain)?.player_id ?? null);
-    setDirty(false);
+    const serverSelected = sortedPicks.map((pick) => pick.player_id);
+    const serverCaptain = sortedPicks.find((pick) => pick.is_captain)?.player_id ?? null;
+
+    const apply = async () => {
+      let nextSelected = serverSelected;
+      let nextCaptain = serverCaptain;
+      let nextDirty = false;
+      if (canEdit && profile?.id) {
+        const key = draftStorageKey(data.match!.id, profile.id);
+        try {
+          const raw = await AsyncStorage.getItem(key);
+          if (raw) {
+            const parsed = JSON.parse(raw) as { matchId?: string; selected?: unknown; captainId?: unknown };
+            const validIds = new Set((data.players ?? []).map((player) => player.id));
+            if (parsed.matchId === data.match!.id && Array.isArray(parsed.selected)) {
+              const restored = parsed.selected.filter((id): id is string => typeof id === 'string' && validIds.has(id)).slice(0, 7);
+              const restoredCaptain = typeof parsed.captainId === 'string' && restored.includes(parsed.captainId) ? parsed.captainId : null;
+              const same = restored.length === serverSelected.length && restored.every((id, index) => id === serverSelected[index]) && restoredCaptain === serverCaptain;
+              if (same) {
+                await AsyncStorage.removeItem(key).catch(() => undefined);
+              } else {
+                nextSelected = restored;
+                nextCaptain = restoredCaptain;
+                nextDirty = true;
+              }
+            }
+          }
+        } catch {
+          // bozuk yerel taslak yok sayılır
+        }
+      }
+      if (cancelled) return;
+      setSelected(nextSelected);
+      setCaptainId(nextCaptain);
+      setDirty(nextDirty);
+      setAutoSaveError(null);
+    };
+    apply();
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matchId, picksSignature]);
+  }, [matchId, picksSignature, canEdit, profile?.id]);
+
+  useEffect(() => {
+    if (!dirty || !matchId || !profile?.id) return;
+    AsyncStorage.setItem(
+      draftStorageKey(matchId, profile.id),
+      JSON.stringify({ matchId, selected, captainId, savedAt: Date.now() }),
+    ).catch(() => undefined);
+  }, [dirty, selected, captainId, matchId, profile?.id]);
+
+  // Auto-save picks after a short pause; the local draft stays until the server confirms.
+  useEffect(() => {
+    if (!canEdit || !dirty || !match || !profile?.id || saving !== null || autoSavingRef.current) return;
+    if (selected.length === 0 || selected.length > 7) return;
+    const ids = selected;
+    const cap = captainId;
+    const matchKey = match.id;
+    const userId = profile.id;
+    const timer = setTimeout(() => {
+      const run = async () => {
+        autoSavingRef.current = true;
+        setAutoSaving(true);
+        try {
+          const { error: autoError } = await supabase.rpc('autosave_fantasy_team', {
+            p_match_id: matchKey,
+            p_player_ids: ids,
+            p_captain_id: cap,
+          });
+          if (autoError) {
+            setAutoSaveError(
+              isNetworkError(autoError)
+                ? 'Çevrimdışısın. Seçimler bu cihazda saklandı; bağlantı gelince otomatik kaydedilecek.'
+                : getErrorMessage(autoError, 'Otomatik kayıt yapılamadı.'),
+            );
+            return;
+          }
+          await AsyncStorage.removeItem(draftStorageKey(matchKey, userId)).catch(() => undefined);
+          const current = selectionRef.current;
+          if (current.ids.join('|') === ids.join('|') && current.captainId === cap) {
+            setDirty(false);
+          } else {
+            setAutoSaveTick((tick) => tick + 1);
+          }
+          setAutoSaveError(null);
+          setAutoSavedAt(Date.now());
+        } catch (err) {
+          setAutoSaveError(getErrorMessage(err, 'Otomatik kayıt yapılamadı.'));
+        } finally {
+          autoSavingRef.current = false;
+          setAutoSaving(false);
+          autoSavePromiseRef.current = null;
+        }
+      };
+      autoSavePromiseRef.current = run();
+    }, 900);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canEdit, dirty, match?.id, selected, captainId, saving, profile?.id, autoSaveTick]);
 
   const playersById = useMemo(() => {
     const map: Record<string, Player> = {};
@@ -202,6 +389,19 @@ export default function TeamScreen() {
   }, [data?.players, search, positionFilter]);
 
   const validPlayerIds = useMemo(() => (data?.players ?? []).map((player) => player.id), [data?.players]);
+  const suggestionScore = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const player of data?.players ?? []) {
+      const form = formByPlayer[player.id];
+      map[player.id] = form ? (form.recentAvg ?? form.avgPoints) : 0;
+    }
+    return map;
+  }, [data?.players, formByPlayer]);
+  const suggestedPlayers = useMemo(
+    () => (canEdit ? suggestSquadPlayers(data?.players ?? [], selected, suggestionScore) : []),
+    [canEdit, data?.players, selected, suggestionScore],
+  );
+  const squadComplete = selected.length === 7 && selectedPlayers.length === 7 && Boolean(captainId);
   const submitValidation = validateSquadSelection({ playerIds: selected, captainId, submit: true, validPlayerIds });
   const lookup = match?.match_teams ?? [];
   const teamA = lookup.find((item) => item.side === 'A');
@@ -221,7 +421,7 @@ export default function TeamScreen() {
     return (
       <Screen>
         {header}
-        <LoadingState message="Kadro ekranı hazırlanıyor..." />
+        <SkeletonCards count={4} />
       </Screen>
     );
   }
@@ -286,6 +486,10 @@ export default function TeamScreen() {
     }
     setSaving(submit ? 'submit' : 'draft');
     try {
+      // Wait for an in-flight autosave so it cannot overwrite this explicit save.
+      if (autoSavePromiseRef.current) {
+        await autoSavePromiseRef.current.catch(() => undefined);
+      }
       const { error: saveError } = await supabase.rpc('save_fantasy_team', {
         p_match_id: match.id,
         p_player_ids: selected,
@@ -294,7 +498,10 @@ export default function TeamScreen() {
       });
       if (saveError) throw saveError;
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+      if (profile?.id) await AsyncStorage.removeItem(draftStorageKey(match.id, profile.id)).catch(() => undefined);
       setDirty(false);
+      setAutoSaveError(null);
+      setAutoSavedAt(null);
       await refresh();
       if (submit) {
         Alert.alert('Kadron Tamamlandı', 'Kadron kaydedildi. Kadro kilidine kadar değişiklik yapabilirsin. Kilitlendiğinde rakiplerinin kadroları görünür olacak.');
@@ -302,12 +509,40 @@ export default function TeamScreen() {
         Alert.alert('Taslak Kaydedildi', 'Kadron taslak olarak kaydedildi. Tamamlamak için 7 futbolcu ve bir kaptan seçmeyi unutma.');
       }
     } catch (saveError) {
+      if (isNetworkError(saveError)) {
+        Alert.alert('Çevrimdışısın', 'Kadronu kaydetmek için internet bağlantısı gerekli. Seçimlerin bu cihazda saklandı.');
+        return;
+      }
       const message = getErrorMessage(saveError, 'Kadro kaydedilemedi. Lütfen tekrar deneyin.');
       Alert.alert('Kaydedilemedi', message);
       if (/kilit|süre/i.test(message)) refresh().catch(() => undefined);
     } finally {
       setSaving(null);
     }
+  };
+
+  const autoCompleteSquad = () => {
+    if (!canEdit) return;
+    if (selected.length >= 7) {
+      if (!captainId) {
+        const best = [...selected].sort((a, b) => (suggestionScore[b] ?? 0) - (suggestionScore[a] ?? 0))[0];
+        if (best) makeCaptain(best);
+      }
+      return;
+    }
+    const additions = suggestSquadPlayers(data?.players ?? [], selected, suggestionScore);
+    if (additions.length === 0) {
+      Alert.alert('Oyuncu Bulunamadı', 'Otomatik tamamlama için uygun oyuncu bulunamadı.');
+      return;
+    }
+    const nextIds = [...selected, ...additions.map((player) => player.id)].slice(0, 7);
+    setSelected(nextIds);
+    if (!captainId) {
+      const best = [...nextIds].sort((a, b) => (suggestionScore[b] ?? 0) - (suggestionScore[a] ?? 0))[0];
+      if (best) setCaptainId(best);
+    }
+    setDirty(true);
+    Haptics.selectionAsync().catch(() => undefined);
   };
 
   const confirmSubmit = () => {
@@ -367,12 +602,15 @@ export default function TeamScreen() {
                 <Ionicons name="lock-closed-outline" size={13} color={colors.muted} />
                 <Text style={styles.deadlineText}>{formatDeadlineTR(match.roster_deadline)}</Text>
               </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: spacing.sm, gap: spacing.xs }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: spacing.sm, gap: spacing.xs, flexWrap: 'wrap' }}>
                 <Badge
-                  label={dirty ? 'Kaydedilmemiş Değişiklik' : teamStatusLabel(teamStatus)}
-                  tone={dirty ? 'warning' : teamStatus === 'submitted' ? 'green' : teamStatus === 'draft' ? 'warning' : 'muted'}
+                  label={autoSaving ? 'Otomatik kaydediliyor...' : dirty ? 'Kaydedilmemiş Değişiklik' : teamStatusLabel(teamStatus)}
+                  tone={autoSaving ? 'info' : dirty ? 'warning' : teamStatus === 'submitted' ? 'green' : teamStatus === 'draft' ? 'warning' : 'muted'}
                 />
                 <Text style={type.small}>{selected.length}/7 seçili</Text>
+                {!dirty && autoSavedAt ? (
+                  <Text style={[type.small, { color: colors.green }]}>Otomatik kayıt: {formatTimeTR(new Date(autoSavedAt).toISOString())}</Text>
+                ) : null}
               </View>
             </>
           ) : (
@@ -438,10 +676,13 @@ export default function TeamScreen() {
           </>
         ) : dirty ? (
           <Notice
-            tone="warning"
-            icon="save-outline"
-            title="Kaydedilmemiş değişiklikler var"
-            message="Değişikliklerin sunucuya kaydedilmedi. Kadronu tamamlamayı veya taslak olarak kaydetmeyi unutma."
+            tone={autoSaveError ? 'warning' : 'info'}
+            icon={autoSaving ? 'cloud-upload-outline' : autoSaveError ? 'cloud-offline-outline' : 'save-outline'}
+            title={autoSaving ? 'Otomatik kaydediliyor...' : autoSaveError ? 'Otomatik kayıt bekliyor' : 'Değişiklikler otomatik kaydedilecek'}
+            message={
+              autoSaveError ??
+              'Seçimlerin bu cihazda saklanıyor. Kısa süre sonra otomatik kaydedilir; yine de Kadroyu Tamamla ile onaylamayı unutma.'
+            }
           />
         ) : teamStatus === 'submitted' ? (
           <Notice
@@ -463,7 +704,20 @@ export default function TeamScreen() {
           onRemove={removePlayer}
           onCaptain={makeCaptain}
           onOpen={(playerId) => router.push({ pathname: '/oyuncular/[id]', params: { id: playerId } })}
+          celebrate={squadComplete && canEdit}
+          scores={match.status === 'completed' ? data.pointsByPlayer : undefined}
+          emptyMessage="Aşağıdaki havuzdan 7 futbolcu seçerek takımını kur."
         />
+
+        {squadComplete && canEdit ? (
+          <View style={styles.readyBanner}>
+            <Ionicons name="checkmark-circle" size={22} color={colors.green} />
+            <View style={{ flex: 1, marginLeft: spacing.xs }}>
+              <Text style={[type.h3, { color: colors.green }]}>Kadron hazır</Text>
+              <Text style={type.small}>7 futbolcu ve kaptan seçildi. Kadronu tamamlayabilir veya taslak olarak kaydedebilirsin.</Text>
+            </View>
+          </View>
+        ) : null}
 
         {canEdit ? (
           <>
@@ -502,6 +756,44 @@ export default function TeamScreen() {
 Resmi kadroların açıklanmasını beklemeden 26 aktif oyuncu arasından 7 futbolcu ve 1 kaptan seç. Kadronu Perşembe 15.00'a kadar değiştirebilir, bu süre dolmadan onaylayabilirsin. Tamamlanmayan kadrolar için puan verilmez.
             </Text>
 
+            {selected.length < 7 || !captainId ? (
+              <>
+                <SectionTitle
+                  title="Önerilen Oyuncular"
+                  subtitle="Eksik mevkilere göre formu yüksek oyuncular"
+                  actionLabel={selected.length < 7 ? 'Otomatik Tamamla' : 'Kaptanı Otomatik Seç'}
+                  onAction={autoCompleteSquad}
+                  style={{ marginTop: spacing.lg }}
+                />
+                {selected.length < 7 ? (
+                  suggestedPlayers.length === 0 ? (
+                    <Text style={[type.small, { marginBottom: spacing.xs }]}>Uygun öneri bulunamadı.</Text>
+                  ) : (
+                    suggestedPlayers.map((player) => {
+                      const form = formByPlayer[player.id];
+                      return (
+                        <Card key={player.id} padding={12} style={{ marginBottom: spacing.xs }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                            <PlayerAvatar name={player.full_name} photoUrl={player.photo_url} jersey={player.jersey_number} size={40} />
+                            <View style={{ flex: 1, marginLeft: spacing.sm }}>
+                              <Text style={[type.h3, { fontSize: 14.5 }]} numberOfLines={1}>{player.full_name}</Text>
+                              <Text style={type.small} numberOfLines={2}>
+                                {positionLabel(player.position)}
+                                {form ? ` · Ort. ${formatPoints(form.avgPoints)} puan · Son 3: ${form.recentAvg === null ? '—' : formatPoints(form.recentAvg)} · ${form.goals} gol · ${form.assists} asist` : ''}
+                              </Text>
+                            </View>
+                            <Button title="Ekle" icon="add" variant="goldOutline" size="sm" fullWidth={false} onPress={() => togglePlayer(player.id)} />
+                          </View>
+                        </Card>
+                      );
+                    })
+                  )
+                ) : (
+                  <Text style={[type.small, { marginBottom: spacing.xs }]}>Tam 7 oyuncu seçtin. Kaptanını otomatik seçmek için yukarıdaki düğmeye dokun.</Text>
+                )}
+              </>
+            ) : null}
+
             <SectionTitle
               title="Oyuncu Havuzu"
               subtitle={`${filteredPlayers.length} futbolcu listeleniyor · ${selected.length}/7 seçili`}
@@ -537,6 +829,7 @@ Resmi kadroların açıklanmasını beklemeden 26 aktif oyuncu arasından 7 futb
                 <PoolPlayerCard
                   key={player.id}
                   player={player}
+                  form={formByPlayer[player.id]}
                   selected={selected.includes(player.id)}
                   isCaptain={captainId === player.id}
                   selectionFull={selected.length >= 7}
@@ -591,5 +884,17 @@ const styles = StyleSheet.create({
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginBottom: spacing.sm },
   poolCard: { marginBottom: spacing.xs },
   poolSelectedRow: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.xs, paddingTop: spacing.xs, borderTopWidth: 1, borderTopColor: colors.borderSoft, gap: spacing.xs },
-  poolHint: { ...type.small, flex: 1, fontSize: 11.5 },
+  poolHint: { ...type.small, flex: 1, fontSize: 12.5 },
+  formRow: { flexDirection: 'row', alignItems: 'center', marginTop: 6, gap: 5 },
+  formText: { ...type.small, flex: 1, fontSize: 12, lineHeight: 16 },
+  readyBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.greenBg,
+    borderWidth: 1,
+    borderColor: 'rgba(57,216,120,0.35)',
+    borderRadius: radius.md,
+    padding: spacing.sm,
+    marginTop: spacing.md,
+  },
 });

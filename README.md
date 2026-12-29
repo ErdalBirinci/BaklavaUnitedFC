@@ -14,6 +14,9 @@ The app is **not published on Google Play or the App Store**. It is distributed 
 - Roster deadline every **Thursday 15:00:00 Europe/Helsinki**, calculated on the server and mirrored in the client. Users must approve their 7-player squad by then. Incomplete squads score 0; there is no auto-fill. Admin can reopen the window only with a written reason, and every reopen is audited.
 - Hidden rival squads and snapshots until lock; revealed teams after lock (complete, locked snapshots only).
 - Weekly official squads and scores: the admin assigns every player to Team A or Team B and enters the match score from the Resmi Kadrolar screen. Official squads are not a prerequisite for fantasy squad building; they are the results archive. Active members see the official lineups and score in the Resmi Kadrolar section even before approval; goals, assists and fantasy points stay hidden until the match is approved. Re-saving keeps goals/assists for players who stay on the same side when they still fit the score, and every save is audited.
+- Squad builder: picks are saved automatically after a short pause and backed up on the device, so closing the app does not lose a draft. The home card shows the saved squad on a pitch with player photos, captain star, points after approval and one-tap captain change before the deadline. Suggested players and one-tap completion use season and last-3-match form.
+- Revealed squads: after the deadline, two managers can be compared on a tabbed pitch; shared players are marked in green.
+- Deadline reminders: automatic notifications fire 24 hours and 1 hour before the roster deadline. Admins can send one announcement to all active members at once, with quick templates.
 - Admin match and player-stat entry, approval, immutable versioned snapshots, automatic scoring, recalculation with retained history, shared-rank leaderboards, weekly awards.
 - Turkish in-app notifications and Expo push delivery (queued in the database and sent by a service-role-only Edge Function).
 - Permanent in-app account deletion with the player's 10-character login code + typed confirmation (`HESABIMI SIL`), available to managers, admins and deactivated accounts. Deletion also invalidates that login code.
@@ -55,14 +58,14 @@ context/                AuthContext, NotificationContext
 lib/                    Supabase client, types, scoring mirror, date helpers, theme
 hooks/                  useQuery
 supabase/
-  migrations/           19 ordered SQL migrations (schema -> RLS -> views -> fixes -> account deletion -> official weekly lineups -> 26-player pool -> login codes -> Friday 21:00-22:00 match window -> login-code account deletion -> drop legacy invitations)
+  migrations/           20 ordered SQL migrations (schema -> RLS -> views -> fixes -> account deletion -> official weekly lineups -> 26-player pool -> login codes -> Friday 21:00-22:00 match window -> login-code account deletion -> drop legacy invitations -> squad autosave & 1-hour reminder)
   seed.sql              baseline league, season, 26 placeholder players
   functions/send-push/  Expo Push delivery Edge Function
   functions/code-login/ Exchanges a player login code for a Supabase session token hash
   config.jsonc          local Supabase CLI configuration
 scripts/                brand assets, bootstrap admin, local demo seed, landing preview server
 tests/unit/             scoring and date tests
-tests/db/               12 end-to-end database acceptance/security tests
+tests/db/               13 end-to-end database acceptance/security tests
 ```
 
 ## How the backend is protected
@@ -73,7 +76,7 @@ tests/db/               12 end-to-end database acceptance/security tests
 - The service role key is never used by the mobile app. It is only in local/server scripts and Supabase server-side environments.
 - All admin actions are written to `audit_logs`.
 - `delete_my_account` is a `SECURITY DEFINER` RPC that verifies the player's login code and typed confirmation before deleting the auth account and scrubbing personal data from historical scoring JSON and audit text.
-- `20261228000900`, `000010` and `000011` fix issues found by the real-database tests and live app checks: revealed view visibility, player analytics visibility, exact decimal points in the weekly notification, and `get_home_dashboard` type/record errors. `20261228001200` adds permanent account deletion. `20261228001300` adds the official weekly lineups: `admin_save_official_lineup` (admin only, lock-gated, audited) and `get_official_week_squads` (active members only, publishes lineups and score before approval without goals/assists). `20261229000100` and `20261229000200` raise the player pool to 26 players; `20261229000300` adds `login_codes`, per-player code generation and `admin_generate_login_codes`. The `code-login` Edge Function validates the code on the server and returns a one-time session token hash; the service role key never reaches the client. `20261229000400` restricts match kickoff to Friday 21:00-22:00 Helsinki time. `20261229000500` switches account deletion verification from password to the player's login code and deletes that code on account deletion. `20261229000600` drops the legacy `invitations` table and its RPCs (`redeem_invitation`, `admin_create_invitation`, `admin_revoke_invitation`, `_generate_invitation_code`) and removes invitation references from account deletion and admin bootstrap.
+- `20261228000900`, `000010` and `000011` fix issues found by the real-database tests and live app checks: revealed view visibility, player analytics visibility, exact decimal points in the weekly notification, and `get_home_dashboard` type/record errors. `20261228001200` adds permanent account deletion. `20261228001300` adds the official weekly lineups: `admin_save_official_lineup` (admin only, lock-gated, audited) and `get_official_week_squads` (active members only, publishes lineups and score before approval without goals/assists). `20261229000100` and `20261229000200` raise the player pool to 26 players; `20261229000300` adds `login_codes`, per-player code generation and `admin_generate_login_codes`. The `code-login` Edge Function validates the code on the server and returns a one-time session token hash; the service role key never reaches the client. `20261229000400` restricts match kickoff to Friday 21:00-22:00 Helsinki time. `20261229000500` switches account deletion verification from password to the player's login code and deletes that code on account deletion. `20261229000600` drops the legacy `invitations` table and its RPCs (`redeem_invitation`, `admin_create_invitation`, `admin_revoke_invitation`, `_generate_invitation_code`) and removes invitation references from account deletion and admin bootstrap. `20261229000700` adds `autosave_fantasy_team`, `set_fantasy_captain` and the 1-hour deadline reminder.
 
 ## Prerequisites
 

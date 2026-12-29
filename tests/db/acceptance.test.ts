@@ -335,6 +335,36 @@ describe('Baklava United FC — kabul ve güvenlik testleri', () => {
     // Complete team B (p1..p7, captain p2) — overlaps heavily with A; cross-user duplicates are allowed.
     const teamB1 = await rpcOk(managerB, 'save_fantasy_team', { p_match_id: match1Id, p_player_ids: p.slice(1, 8), p_captain_id: p[2], p_submit: true });
     expect(teamB1).toBeTruthy();
+    // Autosave keeps an already submitted team submitted and can change the captain.
+    const autosaved = await rpcOk<{ status: string; pick_count: number }>(managerA, 'autosave_fantasy_team', {
+      p_match_id: match1Id,
+      p_player_ids: p.slice(0, 7),
+      p_captain_id: p[1],
+    });
+    expect(autosaved.status).toBe('submitted');
+    expect(autosaved.pick_count).toBe(7);
+    const autoCaptain = await db.query(
+      `select fp.player_id from public.fantasy_picks fp join public.fantasy_teams ft on ft.id = fp.fantasy_team_id where ft.match_id = $1 and ft.user_id = $2 and fp.is_captain = true`,
+      [match1Id, managerAId],
+    );
+    expect(autoCaptain.rows).toHaveLength(1);
+    expect(autoCaptain.rows[0].player_id).toBe(p[1]);
+    const quickCaptain = await rpcOk<{ captain_id: string }>(managerA, 'set_fantasy_captain', {
+      p_match_id: match1Id,
+      p_player_id: p[0],
+    });
+    expect(quickCaptain.captain_id).toBe(p[0]);
+
+    // The 1-hour deadline reminder is created once for open matches.
+    await db.query(`update public.matches set roster_deadline = now() + interval '50 minutes' where id = $1`, [match1Id]);
+    await rpcOk(managerA, 'process_roster_deadlines');
+    await rpcOk(managerA, 'process_roster_deadlines');
+    const oneHourNotices = await db.query(
+      `select count(*)::int as c from public.notifications where match_id = $1 and user_id = $2 and type = 'deadline_reminder' and title = 'Kadro Kilidine Son 1 Saat'`,
+      [match1Id, managerAId],
+    );
+    expect(oneHourNotices.rows[0].c).toBe(1);
+
     // Team C stays an incomplete draft (5 players, no submit).
     const draftC = await saveTeam(managerC, match1Id, p.slice(0, 5), p[0], false);
     expect(draftC.error).toBeNull();

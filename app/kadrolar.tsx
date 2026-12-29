@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
   Avatar,
@@ -9,12 +9,16 @@ import {
   Chip,
   EmptyState,
   ErrorState,
-  LoadingState,
   Notice,
   OfflineNotice,
   Screen,
+  SectionTitle,
+  SegmentedControl,
+  SelectField,
+  SkeletonCards,
   StackHeader,
 } from '@/components/ui';
+import { Pitch } from '@/components/Pitch';
 import { useAuth } from '@/context/AuthContext';
 import { useQuery } from '@/hooks/useQuery';
 import { supabase } from '@/lib/supabase';
@@ -48,11 +52,25 @@ async function loadTeamsData(): Promise<TeamsData> {
 
 const REVEALED_STATUSES = ['rosters_locked', 'in_progress', 'stats_pending', 'pending_approval', 'completed'];
 
+function revealedToPitchPlayers(team: RevealedTeam) {
+  return (team.picks_detail ?? []).map((pick) => ({
+    id: pick.player_id,
+    full_name: pick.full_name,
+    jersey_number: pick.jersey_number,
+    position: pick.position,
+    photo_url: pick.photo_url,
+  }));
+}
+
 export default function RevealedTeamsScreen() {
+  const router = useRouter();
   const params = useLocalSearchParams<{ matchId?: string }>();
   const { profile } = useAuth();
   const { data, loading, error, refreshing, refresh, stale } = useQuery<TeamsData>('revealed-teams', loadTeamsData);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [compareA, setCompareA] = useState<string>('');
+  const [compareB, setCompareB] = useState<string>('');
+  const [compareSide, setCompareSide] = useState<'A' | 'B'>('A');
 
   useEffect(() => {
     if (!data || data.matches.length === 0) return;
@@ -73,6 +91,38 @@ export default function RevealedTeamsScreen() {
     [data?.matches, selectedId],
   );
 
+  const scoreByUser = useMemo(() => {
+    const map: Record<string, { points: number; rank: number }> = {};
+    for (const row of data?.weekly ?? []) {
+      if (row.match_id === selectedId) map[row.user_id] = { points: Number(row.fantasy_points), rank: row.rank };
+    }
+    return map;
+  }, [data?.weekly, selectedId]);
+
+  const matchTeams = useMemo(
+    () =>
+      (data?.teams ?? [])
+        .filter((team) => team.match_id === selectedId)
+        .sort((a, b) => {
+          const scoreA = scoreByUser[a.user_id]?.points ?? -1;
+          const scoreB = scoreByUser[b.user_id]?.points ?? -1;
+          if (scoreB !== scoreA) return scoreB - scoreA;
+          return a.manager_name.localeCompare(b.manager_name, 'tr');
+        }),
+    [data?.teams, selectedId, scoreByUser],
+  );
+
+  useEffect(() => {
+    if (matchTeams.length === 0) return;
+    const ids = matchTeams.map((team) => team.user_id);
+    setCompareA((prev) => (prev && ids.includes(prev) ? prev : profile?.id && ids.includes(profile.id) ? profile.id : ids[0]));
+    setCompareB((prev) => {
+      if (prev && ids.includes(prev)) return prev;
+      const first = profile?.id && ids.includes(profile.id) ? profile.id : ids[0];
+      return ids.find((id) => id !== first) ?? first;
+    });
+  }, [matchTeams, profile?.id]);
+
   const header = (
     <StackHeader
       title="Fantasy Kadroları"
@@ -85,7 +135,7 @@ export default function RevealedTeamsScreen() {
     return (
       <Screen>
         {header}
-        <LoadingState message="Kadrolar yükleniyor..." />
+        <SkeletonCards count={3} />
       </Screen>
     );
   }
@@ -112,18 +162,21 @@ export default function RevealedTeamsScreen() {
   const teamA = teams.find((team) => team.side === 'A');
   const teamB = teams.find((team) => team.side === 'B');
   const revealed = REVEALED_STATUSES.includes(selectedMatch.status) || selectedMatch.status === 'postponed' || selectedMatch.status === 'cancelled';
-  const scoreByUser: Record<string, { points: number; rank: number }> = {};
-  for (const row of data.weekly) {
-    if (row.match_id === selectedMatch.id) scoreByUser[row.user_id] = { points: Number(row.fantasy_points), rank: row.rank };
-  }
-  const matchTeams = data.teams
-    .filter((team) => team.match_id === selectedMatch.id)
-    .sort((a, b) => {
-      const scoreA = scoreByUser[a.user_id]?.points ?? -1;
-      const scoreB = scoreByUser[b.user_id]?.points ?? -1;
-      if (scoreB !== scoreA) return scoreB - scoreA;
-      return a.manager_name.localeCompare(b.manager_name, 'tr');
-    });
+  const compareTeamA = matchTeams.find((team) => team.user_id === compareA) ?? matchTeams[0] ?? null;
+  const compareTeamB = matchTeams.find((team) => team.user_id === compareB) ?? matchTeams[1] ?? matchTeams[0] ?? null;
+  const sharedIds =
+    compareTeamA && compareTeamB && compareTeamA.user_id !== compareTeamB.user_id
+      ? compareTeamA.picks_detail.filter((pick) => compareTeamB.picks_detail.some((other) => other.player_id === pick.player_id)).map((pick) => pick.player_id)
+      : [];
+  const compareDisplayTeam = compareSide === 'A' ? compareTeamA : compareTeamB;
+  const compareOptions = matchTeams.map((team) => {
+    const points = scoreByUser[team.user_id];
+    return {
+      label: `${team.manager_name}${team.user_id === profile?.id ? ' (Sen)' : ''}${points ? ` · ${formatPoints(points.points)} puan` : ''}`,
+      value: team.user_id,
+      description: `${team.picks_detail.length}/7 futbolcu`,
+    };
+  });
 
   return (
     <Screen>
@@ -170,7 +223,49 @@ export default function RevealedTeamsScreen() {
         )}
 
         {revealed && matchTeams.length === 0 && selectedMatch.status !== 'scheduled' ? (
-          <EmptyState icon="people-outline" title="Tamamlanmış kadro yok" message="Bu maçta 7 futbolcu ve 1 kaptanla tamamlanan kadro bulunmuyor." />
+          <EmptyState icon="people-outline" title="Tamamlanmış kadro yok" message="Bu maçta 7 futbolcu ve 1 kaptanla tamamlanan kadro bulunmuyor. Kadronu tamamladıysan kilit sonrası burada görünür." />
+        ) : null}
+
+        {revealed && matchTeams.length >= 2 && compareTeamA && compareTeamB ? (
+          <>
+            <SectionTitle title="Kadro Karşılaştırma" subtitle={sharedIds.length > 0 ? `${sharedIds.length} ortak oyuncu` : 'Ortak oyuncu yok'} />
+            <Card style={{ marginBottom: spacing.md }} padding={spacing.sm}>
+              <SelectField label="1. Kadro" value={compareA} options={compareOptions} onChange={setCompareA} />
+              <SelectField label="2. Kadro" value={compareB} options={compareOptions} onChange={setCompareB} />
+              {compareTeamA.user_id === compareTeamB.user_id ? (
+                <Text style={[type.small, { marginBottom: spacing.xs }]}>Farklı iki kadro seçerek ortak oyuncuları işaretli görebilirsin.</Text>
+              ) : sharedIds.length > 0 ? (
+                <Text style={[type.small, { marginBottom: spacing.xs }]}>Yeşil çerçeveli oyuncular iki kadroda da var.</Text>
+              ) : (
+                <Text style={[type.small, { marginBottom: spacing.xs }]}>Bu iki kadroda ortak oyuncu bulunmuyor.</Text>
+              )}
+              {compareDisplayTeam ? (
+                <>
+                  <SegmentedControl
+                    options={[
+                      { label: compareTeamA.manager_name, value: 'A' },
+                      { label: compareTeamB.manager_name, value: 'B' },
+                    ]}
+                    value={compareSide}
+                    onChange={setCompareSide}
+                  />
+                  <View style={{ marginTop: spacing.sm }}>
+                    <Pitch
+                      players={revealedToPitchPlayers(compareDisplayTeam)}
+                      captainId={compareDisplayTeam.captain_player_id}
+                      editable={false}
+                      onRemove={() => undefined}
+                      onCaptain={() => undefined}
+                      onOpen={(playerId) => router.push({ pathname: '/oyuncular/[id]', params: { id: playerId } })}
+                      highlightIds={sharedIds}
+                      highlightLabel="Ortak"
+                      emptyMessage="Bu kadroda oyuncu bilgisi yok."
+                    />
+                  </View>
+                </>
+              ) : null}
+            </Card>
+          </>
         ) : null}
 
         {revealed
@@ -243,7 +338,7 @@ const styles = StyleSheet.create({
   pickTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 16 },
   pickJersey: { fontFamily: font.displayBold, fontSize: 11, color: colors.goldSoft },
   pickName: { fontFamily: font.bodyMedium, fontWeight: '700', fontSize: 12.5, lineHeight: 17, color: colors.text, marginTop: 2 },
-  pickPos: { fontFamily: font.body, fontSize: 10.5, lineHeight: 14, color: colors.muted },
+  pickPos: { fontFamily: font.body, fontSize: 11.5, lineHeight: 15, color: colors.muted },
   captainTag: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.gold, borderRadius: radius.pill, paddingHorizontal: 5, paddingVertical: 1 },
-  captainTagText: { fontFamily: font.bodyMedium, fontWeight: '800', fontSize: 7, letterSpacing: 0.5, color: colors.bgDeep, marginLeft: 2 },
+  captainTagText: { fontFamily: font.bodyMedium, fontWeight: '800', fontSize: 8.5, letterSpacing: 0.4, color: colors.bgDeep, marginLeft: 2 },
 });

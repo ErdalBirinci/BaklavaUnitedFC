@@ -1,25 +1,92 @@
-import React, { useCallback, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { BrandHeader, Badge, Button, Card, EmptyState, ErrorState, GradientCard, IconButton, LoadingState, OfflineNotice, ProgressBar, Screen, SectionTitle, StatTile } from '@/components/ui';
+import { Alert } from '@/lib/alert';
+import { BrandHeader, Badge, Button, Card, EmptyState, ErrorState, GradientCard, IconButton, OfflineNotice, ProgressBar, Screen, SectionTitle, SkeletonCards, StatTile } from '@/components/ui';
 import { Countdown } from '@/components/Countdown';
+import { Pitch } from '@/components/Pitch';
 import { Avatar } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationContext';
 import { useQuery } from '@/hooks/useQuery';
 import { supabase } from '@/lib/supabase';
+import { getErrorMessage, isNetworkError } from '@/lib/errors';
 import { colors, font, radius, spacing, type } from '@/lib/theme';
-import type { HomeDashboard, TeamStatus } from '@/lib/types';
+import type { HomeDashboard, Player, TeamStatus } from '@/lib/types';
 import { formatDateTR, formatDateTimeTR, formatDeadlineTR, formatPoints, formatTimeTR, matchStatusLabel, matchStatusTone, teamStatusLabel, teamStatusTone } from '@/lib/format';
 
-async function loadHomeDashboard(): Promise<HomeDashboard> {
+interface HomeData extends HomeDashboard {
+  squadPlayers: Player[];
+  captainPlayerId: string | null;
+  squadPoints: Record<string, number>;
+}
+
+async function loadHomeDashboard(): Promise<HomeData> {
   const processed = await supabase.rpc('process_roster_deadlines');
   if (processed.error) throw processed.error;
   const { data, error } = await supabase.rpc('get_home_dashboard');
   if (error) throw error;
   if (!data) throw new Error('Ana sayfa verileri alınamadı.');
-  return data as HomeDashboard;
+  const dashboard = data as HomeDashboard;
+
+  let squadPlayers: Player[] = [];
+  let captainPlayerId: string | null = null;
+  const squadPoints: Record<string, number> = {};
+  const matchId = dashboard.current_match?.id;
+  if (matchId && dashboard.my_team.pick_count > 0) {
+    const { data: team, error: teamError } = await supabase
+      .from('fantasy_teams')
+      .select('id')
+      .eq('match_id', matchId)
+      .eq('user_id', dashboard.profile.id)
+      .maybeSingle();
+    if (teamError) throw teamError;
+    if (team?.id) {
+      const { data: picks, error: picksError } = await supabase
+        .from('fantasy_picks')
+        .select('player_id, is_captain, pick_order')
+        .eq('fantasy_team_id', team.id)
+        .order('pick_order', { ascending: true });
+      if (picksError) throw picksError;
+      const pickList = picks ?? [];
+      if (pickList.length > 0) {
+        const { data: players, error: playersError } = await supabase
+          .from('players')
+          .select('*')
+          .in('id', pickList.map((pick) => pick.player_id));
+        if (playersError) throw playersError;
+        const byId = new Map(((players as Player[] | null) ?? []).map((player) => [player.id, player]));
+        squadPlayers = pickList
+          .map((pick) => byId.get(pick.player_id))
+          .filter((player): player is Player => Boolean(player));
+        captainPlayerId = pickList.find((pick) => pick.is_captain)?.player_id ?? null;
+
+        if (dashboard.current_match?.status === 'completed') {
+          const { data: calculation, error: calcError } = await supabase
+            .from('fantasy_score_calculations')
+            .select('id')
+            .eq('match_id', matchId)
+            .eq('status', 'published')
+            .maybeSingle();
+          if (calcError) throw calcError;
+          if (calculation?.id) {
+            const { data: scores, error: scoresError } = await supabase
+              .from('fantasy_player_scores')
+              .select('player_id, final_points')
+              .eq('calculation_id', calculation.id)
+              .eq('user_id', dashboard.profile.id);
+            if (scoresError) throw scoresError;
+            for (const score of scores ?? []) {
+              squadPoints[score.player_id as string] = Number(score.final_points ?? 0);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return { ...dashboard, squadPlayers, captainPlayerId, squadPoints };
 }
 
 function greetingForHelsinki(serverTimeIso: string): string {
@@ -53,7 +120,8 @@ export default function HomeScreen() {
   const router = useRouter();
   const { profile } = useAuth();
   const { unreadCount } = useNotifications();
-  const { data, loading, error, refreshing, refresh, stale } = useQuery<HomeDashboard>('home-dashboard', loadHomeDashboard);
+  const { data, loading, error, refreshing, refresh, stale } = useQuery<HomeData>('home-dashboard', loadHomeDashboard);
+  const [captainBusy, setCaptainBusy] = useState(false);
 
   useEffect(() => {
     const channel = supabase
@@ -88,7 +156,7 @@ export default function HomeScreen() {
     return (
       <Screen>
         {header}
-        <LoadingState message="Haftanın bilgileri yükleniyor..." />
+        <SkeletonCards count={4} />
       </Screen>
     );
   }
@@ -112,6 +180,28 @@ export default function HomeScreen() {
 
   const openTeam = () => router.push('/(tabs)/takimim');
   const openMatch = () => router.push('/(tabs)/mac-merkezi');
+  const squadPlayers = data.squadPlayers ?? [];
+
+  const changeCaptain = async (playerId: string) => {
+    if (!canEdit || !match || captainBusy) return;
+    if (!squadPlayers.some((player) => player.id === playerId)) return;
+    setCaptainBusy(true);
+    try {
+      const { error: captainError } = await supabase.rpc('set_fantasy_captain', {
+        p_match_id: match.id,
+        p_player_id: playerId,
+      });
+      if (captainError) throw captainError;
+      await refresh();
+    } catch (err) {
+      Alert.alert(
+        'Kaptan Değiştirilemedi',
+        isNetworkError(err) ? 'Kaptan değiştirmek için internet bağlantısı gerekli.' : getErrorMessage(err, 'Kaptan değiştirilemedi. Lütfen tekrar deneyin.'),
+      );
+    } finally {
+      setCaptainBusy(false);
+    }
+  };
 
   return (
     <Screen>
@@ -303,6 +393,26 @@ export default function HomeScreen() {
           <View style={{ marginTop: spacing.sm }}>
             <ProgressBar value={Math.min(7, data.my_team.pick_count)} max={7} />
           </View>
+          {squadPlayers.length > 0 ? (
+            <View style={{ marginTop: spacing.md }}>
+              <Pitch
+                players={squadPlayers}
+                captainId={data.captainPlayerId ?? null}
+                editable={false}
+                captainEditable={canEdit && !captainBusy}
+                onRemove={() => undefined}
+                onCaptain={changeCaptain}
+                onOpen={(playerId) => router.push({ pathname: '/oyuncular/[id]', params: { id: playerId } })}
+                scores={match?.status === 'completed' ? data.squadPoints : undefined}
+                emptyMessage="Kadronu oluşturmak için Takımım ekranına git."
+              />
+              {canEdit ? (
+                <Text style={[type.small, { marginTop: spacing.xs, textAlign: 'center' }]}>
+                  {captainBusy ? 'Kaptan kaydediliyor...' : 'Kaptanı değiştirmek için sahadaki yıldıza dokun.'}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
           {teamStatus === 'incomplete' && matchLocked ? (
             <Text style={[type.small, { color: colors.danger, marginTop: spacing.xs }]}>
               Kadron eksik kaldığı için bu hafta fantasy puanı kazanamazsın.
@@ -315,6 +425,15 @@ export default function HomeScreen() {
               icon="arrow-forward-outline"
               onPress={openTeam}
               style={{ marginTop: spacing.xs, alignItems: 'flex-start', paddingHorizontal: 0 }}
+            />
+          ) : null}
+          {match?.status === 'completed' && teamStatus !== 'none' ? (
+            <Button
+              title="Puan Detayım"
+              icon="receipt-outline"
+              variant="secondary"
+              onPress={() => router.push({ pathname: '/puan-detayi', params: { matchId: match.id } })}
+              style={{ marginTop: spacing.xs }}
             />
           ) : null}
         </Card>
@@ -430,7 +549,7 @@ const styles = StyleSheet.create({
   scoreText: { fontFamily: font.displayBold, fontSize: 36, lineHeight: 42, color: colors.text },
   scoreDash: { color: colors.gold, fontSize: 26 },
   vsText: { fontFamily: font.displayBold, fontSize: 28, color: colors.gold, letterSpacing: 1 },
-  helsinkiNote: { ...type.small, fontSize: 10, marginTop: 1 },
+  helsinkiNote: { ...type.small, fontSize: 11, marginTop: 1 },
   matchNotes: {
     ...type.small,
     color: colors.muted,
@@ -484,6 +603,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   resultWeekNumber: { fontFamily: font.displayBold, fontSize: 17, lineHeight: 19, color: colors.gold },
-  resultWeekLabel: { fontFamily: font.bodyMedium, fontSize: 8, letterSpacing: 0.8, color: colors.muted },
+  resultWeekLabel: { fontFamily: font.bodyMedium, fontSize: 9.5, letterSpacing: 0.7, color: colors.muted },
   footerTagline: { ...type.small, textAlign: 'center', color: colors.dim, marginTop: spacing.sm, fontStyle: 'italic' },
 });

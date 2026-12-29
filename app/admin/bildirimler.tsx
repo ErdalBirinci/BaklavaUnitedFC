@@ -7,6 +7,7 @@ import {
   Badge,
   Button,
   Card,
+  Chip,
   ErrorState,
   Input,
   LoadingState,
@@ -45,6 +46,24 @@ async function loadNotificationsAdmin(): Promise<NotificationsAdminData> {
     notifications: (notificationsRes.data ?? []) as NotificationRow[],
   };
 }
+
+const QUICK_TEMPLATES = [
+  {
+    label: 'Kadro Hatırlatması',
+    title: 'Kadro Kilidine Son Hatırlatma',
+    body: 'Kadronu tamamlamayı unutma. Kadro kilidine kadar 7 futbolcu ve 1 kaptan seçebilirsin.',
+  },
+  {
+    label: 'Maç Günü',
+    title: 'Maç Günü Hatırlatması',
+    body: 'Bu akşam maç var! Kadron kilitlendi. Maç 21.00-22.00 arasında oynanacak (Helsinki saati).',
+  },
+  {
+    label: 'Sonuçlar Açıklandı',
+    title: 'Haftalık Sonuçlar Açıklandı',
+    body: 'Bu haftanın resmi sonuçları ve fantasy puanları açıklandı. Puan detayını uygulamadan görebilirsin.',
+  },
+];
 
 function typeLabel(type: string): string {
   switch (type) {
@@ -195,13 +214,27 @@ export default function AdminNotificationsScreen() {
             tone="info"
             icon="notifications-outline"
             title="Otomatik bildirimler"
-            message="Yeni maç oluşturma, kadro kilidine 24 saat kalması, kadro kilidi, sonuçların açıklanması ve puan güncellemeleri sistem tarafından otomatik bildirilir. Buradan tüm üyelere veya tek bir üyeye duyuru gönderebilirsin."
+            message="Yeni maç oluşturma, kadro kilidine 24 saat ve 1 saat kalması, kadro kilidi, sonuçların açıklanması ve puan güncellemeleri sistem tarafından otomatik bildirilir. Buradan tüm üyelere tek seferde veya tek bir üyeye duyuru gönderebilirsin."
           />
         )}
 
-        <SectionTitle title="Yeni Duyuru Bildirimi" />
+        <SectionTitle title="Toplu Duyuru Gönder" subtitle="Tüm aktif üyelere tek seferde" />
         <Card style={{ marginBottom: spacing.md }} padding={spacing.sm}>
           {formError ? <Notice tone="danger" icon="alert-circle-outline" message={formError} /> : null}
+          <View style={styles.filterRow}>
+            {QUICK_TEMPLATES.map((template) => (
+              <Chip
+                key={template.label}
+                label={template.label}
+                disabled={!notificationsEnabled}
+                onPress={() => {
+                  setTitle(template.title);
+                  setBody(template.body);
+                  setFormError(null);
+                }}
+              />
+            ))}
+          </View>
           <SelectField
             label="Alıcı"
             value={recipient}
@@ -232,7 +265,7 @@ export default function AdminNotificationsScreen() {
             helper="Türkçe karakterler desteklenir. Mesaj hem uygulama içi bildirimlerde hem push bildiriminde görünür."
           />
           <Button
-            title="Bildirimi Gönder"
+            title={recipient === 'all' ? `Tüm Üyelere Gönder (${activeMembers.length})` : 'Seçili Üyeye Gönder'}
             icon="send-outline"
             onPress={sendNotification}
             loading={sending}

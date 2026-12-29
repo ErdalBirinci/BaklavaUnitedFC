@@ -5,6 +5,7 @@ import {
   calculatePlayerPoints,
   competitionRanks,
   roundPoints,
+  suggestSquadPlayers,
   validateMatchStats,
   validateSquadSelection,
   winningSide,
@@ -236,5 +237,39 @@ describe('sıralama (paylaşımlı sıra)', () => {
       { id: 'c', score: 11 },
     ]);
     expect(ranked.map((entry) => entry.id)).toEqual(['b', 'c', 'a']);
+  });
+});
+
+describe('kadro önerisi', () => {
+  const pool = [
+    { id: 'gk1', position: 'GK' as const },
+    { id: 'gk2', position: 'GK' as const },
+    { id: 'def1', position: 'DEF' as const },
+    { id: 'def2', position: 'DEF' as const },
+    { id: 'def3', position: 'DEF' as const },
+    { id: 'mid1', position: 'MID' as const },
+    { id: 'mid2', position: 'MID' as const },
+    { id: 'fwd1', position: 'FWD' as const },
+    { id: 'fwd2', position: 'FWD' as const },
+    { id: 'fwd3', position: 'FWD' as const },
+  ];
+  const scores = { gk1: 4, gk2: 8, def1: 5, def2: 7, def3: 9, mid1: 6, mid2: 10, fwd1: 3, fwd2: 11, fwd3: 12 };
+
+  it('boş kadro için dengeli 1-2-2-2 dizilişi önerir ve seçili oyuncuları tekrar önermez', () => {
+    const suggestions = suggestSquadPlayers(pool, ['fwd3'], scores);
+    expect(suggestions).toHaveLength(6);
+    expect(suggestions.map((player) => player.position).sort()).toEqual(['DEF', 'DEF', 'FWD', 'GK', 'MID', 'MID']);
+    expect(suggestions.some((player) => player.id === 'fwd3')).toBe(false);
+    expect(suggestions.find((player) => player.position === 'GK')?.id).toBe('gk2');
+  });
+
+  it('seçilen oyuncu sayısı 7 ise öneri döndürmez', () => {
+    expect(suggestSquadPlayers(pool, pool.slice(0, 7).map((player) => player.id), scores)).toEqual([]);
+  });
+
+  it('eksik kontenjanı en yüksek puanlı oyuncularla tamamlar', () => {
+    const suggestions = suggestSquadPlayers(pool, ['gk1', 'gk2', 'def1', 'def2', 'def3', 'mid1'], scores);
+    expect(suggestions).toHaveLength(1);
+    expect(suggestions[0].id).toBe('fwd3');
   });
 });

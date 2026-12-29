@@ -1,3 +1,5 @@
+import type { Position } from '@/lib/types';
+
 export interface ScoringRuleValues {
   winning_team_bonus: number;
   goal_points: number;
@@ -189,6 +191,54 @@ export function validateMatchStats(input: MatchStatValidationInput): ValidationR
     errors.push('Takım B için asist toplamı gol sayısından fazla olamaz.');
   }
   return { valid: errors.length === 0, errors };
+}
+
+export const SQUAD_TARGET_FORMATION: Record<Position, number> = { GK: 1, DEF: 2, MID: 2, FWD: 2 };
+
+/**
+ * Fills the empty squad slots with the best available players, preferring
+ * missing positions in a balanced 1-2-2-2 shape. Players already selected
+ * are never suggested again.
+ */
+export function suggestSquadPlayers<T extends { id: string; position: Position }>(
+  players: T[],
+  selectedIds: string[],
+  scoreById: Record<string, number>,
+  target: Record<Position, number> = SQUAD_TARGET_FORMATION,
+): T[] {
+  const selected = new Set(selectedIds);
+  const remaining = Math.max(0, 7 - selected.size);
+  if (remaining === 0) return [];
+
+  const selectedCounts: Record<Position, number> = { GK: 0, DEF: 0, MID: 0, FWD: 0 };
+  for (const player of players) {
+    if (selected.has(player.id)) selectedCounts[player.position] += 1;
+  }
+
+  const available = players.filter((player) => !selected.has(player.id));
+  const score = (player: T) => Number(scoreById[player.id] ?? 0);
+  const needs: Record<Position, number> = {
+    GK: Math.max(0, target.GK - selectedCounts.GK),
+    DEF: Math.max(0, target.DEF - selectedCounts.DEF),
+    MID: Math.max(0, target.MID - selectedCounts.MID),
+    FWD: Math.max(0, target.FWD - selectedCounts.FWD),
+  };
+  const picked: T[] = [];
+  const pickedIds = new Set<string>();
+
+  while (picked.length < remaining) {
+    const needPositions = (['GK', 'DEF', 'MID', 'FWD'] as Position[]).filter((position) => needs[position] > 0);
+    const candidates = available
+      .filter((player) => !pickedIds.has(player.id) && (needPositions.length === 0 || needPositions.includes(player.position)))
+      .sort((a, b) => score(b) - score(a) || a.id.localeCompare(b.id));
+    const best = candidates[0] ?? available.find((player) => !pickedIds.has(player.id));
+    if (!best) break;
+    picked.push(best);
+    pickedIds.add(best.id);
+    if (needs[best.position] > 0) needs[best.position] -= 1;
+  }
+
+  return picked;
 }
 
 export interface RankEntry {

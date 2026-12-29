@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   KeyboardTypeOptions,
   Modal,
   Pressable,
@@ -502,6 +503,45 @@ export function LoadingState({ message = 'Yükleniyor...' }: { message?: string 
   );
 }
 
+/** Simple animated placeholder block used by skeleton screens. */
+export function SkeletonBlock({ width = '100%', height = 16, radius: blockRadius = 8, style }: { width?: number | `${number}%`; height?: number; radius?: number; style?: StyleProp<ViewStyle> }) {
+  const opacity = useRef(new Animated.Value(0.45)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(opacity, { toValue: 0.85, duration: 650, useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 0.45, duration: 650, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [opacity]);
+  return <Animated.View style={[{ width, height, borderRadius: blockRadius, backgroundColor: colors.surfaceHigh, opacity }, style]} />;
+}
+
+/** Skeleton cards for list/detail screens while cached data is loading. */
+export function SkeletonCards({ count = 3 }: { count?: number }) {
+  return (
+    <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.xs }} accessibilityLabel="İçerik yükleniyor">
+      {Array.from({ length: count }).map((_, index) => (
+        <View key={index} style={[styles.card, { padding: spacing.md, marginBottom: spacing.md }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <SkeletonBlock width={44} height={44} radius={22} />
+            <View style={{ flex: 1, marginLeft: spacing.sm }}>
+              <SkeletonBlock width="58%" height={15} />
+              <SkeletonBlock width="38%" height={12} style={{ marginTop: 8 }} />
+            </View>
+            <SkeletonBlock width={52} height={24} radius={12} />
+          </View>
+          <SkeletonBlock width="100%" height={12} style={{ marginTop: spacing.md }} />
+          <SkeletonBlock width="82%" height={12} style={{ marginTop: 8 }} />
+          {index === 0 ? <SkeletonBlock width="100%" height={120} radius={16} style={{ marginTop: spacing.md }} /> : null}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export function ErrorState({
   message,
   onRetry,
@@ -960,8 +1000,8 @@ const styles = StyleSheet.create({
   brandOverline: {
     fontFamily: font.bodyMedium,
     fontWeight: '700',
-    fontSize: 9.5,
-    letterSpacing: 1.8,
+    fontSize: 10.5,
+    letterSpacing: 1.7,
     color: colors.gold,
     marginBottom: 1,
   },
@@ -1052,8 +1092,8 @@ const styles = StyleSheet.create({
     fontFamily: font.body,
     paddingVertical: 10,
   },
-  inputError: { color: colors.danger, fontSize: 12, lineHeight: 17, marginTop: 5, fontFamily: font.body },
-  inputHelper: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 5, fontFamily: font.body },
+  inputError: { color: colors.danger, fontSize: 13, lineHeight: 18, marginTop: 5, fontFamily: font.body },
+  inputHelper: { color: colors.muted, fontSize: 13, lineHeight: 18, marginTop: 5, fontFamily: font.body },
   centerState: { alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.xxl, paddingHorizontal: spacing.xl },
   emptyIcon: {
     width: 64,

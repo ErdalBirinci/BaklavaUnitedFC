@@ -108,6 +108,8 @@ export default function PlayerProfileScreen() {
   const matchesPlayed = stats?.matches_played ?? 0;
   const matchesWon = stats?.matches_won ?? 0;
   const fantasyPoints = stats?.fantasy_points ?? 0;
+  const recentMatches = history.filter((row) => row.participated).slice(0, 3);
+  const recentAvg = recentMatches.length > 0 ? recentMatches.reduce((sum, row) => sum + Number(row.base_points ?? 0), 0) / recentMatches.length : null;
 
   return (
     <Screen>
@@ -143,6 +145,7 @@ export default function PlayerProfileScreen() {
           <StatTile label="Kazandığı Maç" value={String(matchesWon)} hint={matchesPlayed > 0 ? `${matchesPlayed} maçta` : 'Henüz maç yok'} tone="green" icon="trophy-outline" style={styles.statItem} />
           <StatTile label="Fantasy Puanı" value={formatPoints(fantasyPoints)} hint="Temel puan toplamı" tone="gold" icon="flash-outline" style={styles.statItem} />
           <StatTile label="Ortalama Puan" value={formatPoints(stats?.avg_fantasy_points ?? 0)} hint={matchesPlayed > 0 ? 'Maç başına' : 'Henüz maç yok'} tone="gold" icon="trending-up-outline" style={styles.statItem} />
+          <StatTile label="Son 3 Maç" value={recentAvg === null ? '—' : formatPoints(recentAvg)} hint={recentMatches.length > 0 ? `${recentMatches.length} maç ortalaması` : 'Henüz maç yok'} tone="info" icon="pulse-outline" style={styles.statItem} />
         </View>
         <Text style={[type.small, { marginTop: spacing.xs, lineHeight: 18 }]}>
           Oyuncu fantasy puanı, kaptan çarpanı uygulanmadan hesaplanır: galibiyet bonusu +4, gol +3, asist +2. Yalnızca maçta fiilen oynayan oyuncular galibiyet bonusu alır.
@@ -212,6 +215,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   weekNumber: { fontFamily: font.displayBold, fontSize: 17, lineHeight: 19, color: colors.gold },
-  weekLabel: { fontFamily: font.bodyMedium, fontSize: 8, letterSpacing: 0.8, color: colors.muted },
+  weekLabel: { fontFamily: font.bodyMedium, fontSize: 9.5, letterSpacing: 0.7, color: colors.muted },
   points: { fontFamily: font.displayBold, fontSize: 24, lineHeight: 28 },
 });

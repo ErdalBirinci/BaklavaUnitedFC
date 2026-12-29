@@ -1,35 +1,57 @@
-import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Line, Rect } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, font, radius, spacing, type } from '@/lib/theme';
-import type { Player, Position } from '@/lib/types';
-import { POSITION_ORDER, positionLabel } from '@/lib/format';
+import type { Position } from '@/lib/types';
+import { POSITION_ORDER, formatPoints, positionLabel } from '@/lib/format';
+import { SQUAD_TARGET_FORMATION } from '@/lib/fantasy';
+import { PlayerAvatar } from '@/components/ui';
 
 const ROW_ORDER: Position[] = ['GK', 'DEF', 'MID', 'FWD'];
+
+export interface PitchPlayer {
+  id: string;
+  full_name: string;
+  short_name?: string | null;
+  jersey_number: number | null;
+  position: Position;
+  photo_url?: string | null;
+}
 
 function PlayerChip({
   player,
   isCaptain,
   editable,
+  captainEditable,
   onRemove,
   onCaptain,
   onOpen,
+  hasPoints,
+  points,
+  shared,
+  highlightLabel,
 }: {
-  player: Player;
+  player: PitchPlayer;
   isCaptain: boolean;
   editable: boolean;
+  captainEditable: boolean;
   onRemove: (id: string) => void;
   onCaptain: (id: string) => void;
   onOpen: (id: string) => void;
+  hasPoints: boolean;
+  points: number | null;
+  shared: boolean;
+  highlightLabel: string;
 }) {
   const displayName = (player.short_name || player.full_name).split(/\s+/).slice(-1)[0] || player.full_name;
+  const canPickCaptain = editable || captainEditable;
   return (
-    <View style={[styles.chip, isCaptain && styles.chipCaptain]}>
+    <View style={[styles.chip, isCaptain && styles.chipCaptain, shared && styles.chipShared]}>
       <View style={styles.chipTop}>
         <Text style={styles.jersey}>{player.jersey_number ?? '—'}</Text>
-        {editable ? (
+        {canPickCaptain ? (
           <Pressable
             onPress={() => onCaptain(player.id)}
             hitSlop={6}
@@ -37,19 +59,35 @@ function PlayerChip({
             accessibilityLabel={isCaptain ? `Kaptan: ${player.full_name}` : `Kaptan yap: ${player.full_name}`}
             style={[styles.captainButton, isCaptain && styles.captainButtonActive]}
           >
-            <Text style={[styles.captainLetter, isCaptain && { color: colors.bgDeep }]}>K</Text>
+            <Ionicons name={isCaptain ? 'star' : 'star-outline'} size={14} color={isCaptain ? colors.bgDeep : colors.gold} />
           </Pressable>
         ) : isCaptain ? (
           <View style={[styles.captainButton, styles.captainButtonActive]}>
-            <Text style={[styles.captainLetter, { color: colors.bgDeep }]}>K</Text>
+            <Ionicons name="star" size={14} color={colors.bgDeep} />
           </View>
         ) : null}
       </View>
-      <Pressable onPress={() => onOpen(player.id)} accessibilityRole="button" accessibilityLabel={`${player.full_name} profili`}>
+      <Pressable onPress={() => onOpen(player.id)} accessibilityRole="button" accessibilityLabel={`${player.full_name} profili`} style={styles.chipBody}>
+        <PlayerAvatar name={player.full_name} photoUrl={player.photo_url} jersey={player.jersey_number} size={28} />
         <Text style={styles.chipName} numberOfLines={1}>{displayName}</Text>
         <Text style={styles.chipPos} numberOfLines={1}>{positionLabel(player.position)}</Text>
       </Pressable>
-      {isCaptain ? <Text style={styles.captainTag}>KAPTAN</Text> : null}
+      {isCaptain ? (
+        <View style={styles.captainTagRow}>
+          <Ionicons name="star" size={8} color={colors.gold} />
+          <Text style={styles.captainTag}>KAPTAN</Text>
+        </View>
+      ) : null}
+      {shared ? (
+        <View style={styles.sharedTag}>
+          <Text style={styles.sharedTagText} numberOfLines={1}>{highlightLabel}</Text>
+        </View>
+      ) : null}
+      {hasPoints ? (
+        <View style={styles.pointsBadge}>
+          <Text style={styles.pointsText}>{formatPoints(points ?? 0)} P</Text>
+        </View>
+      ) : null}
       {editable ? (
         <Pressable
           onPress={() => onRemove(player.id)}
@@ -66,6 +104,17 @@ function PlayerChip({
   );
 }
 
+function EmptySlot({ position }: { position: Position }) {
+  return (
+    <View style={styles.emptySlot} accessibilityLabel={`Boş ${positionLabel(position)} yuvası`}>
+      <View style={styles.emptySlotCircle}>
+        <Ionicons name="shirt-outline" size={14} color="rgba(246,245,238,0.36)" />
+      </View>
+      <Text style={styles.emptySlotText}>Boş</Text>
+    </View>
+  );
+}
+
 export function Pitch({
   players,
   captainId,
@@ -73,20 +122,59 @@ export function Pitch({
   onRemove,
   onCaptain,
   onOpen,
+  captainEditable = false,
+  scores,
+  celebrate = false,
+  highlightIds,
+  highlightLabel = 'Ortak',
+  emptyMessage = 'Aşağıdaki havuzdan 7 futbolcu seçerek takımını kur.',
 }: {
-  players: Player[];
+  players: PitchPlayer[];
   captainId: string | null;
   editable: boolean;
   onRemove: (id: string) => void;
   onCaptain: (id: string) => void;
   onOpen: (id: string) => void;
+  captainEditable?: boolean;
+  scores?: Record<string, number | null | undefined> | null;
+  celebrate?: boolean;
+  highlightIds?: string[];
+  highlightLabel?: string;
+  emptyMessage?: string;
 }) {
+  const glow = useRef(new Animated.Value(0)).current;
+  const shared = useMemo(() => new Set(highlightIds ?? []), [highlightIds]);
+
+  useEffect(() => {
+    if (!celebrate) {
+      glow.setValue(0);
+      return;
+    }
+    const animation = Animated.sequence([
+      Animated.timing(glow, { toValue: 1, duration: 280, useNativeDriver: true }),
+      Animated.timing(glow, { toValue: 0, duration: 420, useNativeDriver: true }),
+      Animated.timing(glow, { toValue: 0.85, duration: 240, useNativeDriver: true }),
+      Animated.timing(glow, { toValue: 0, duration: 520, useNativeDriver: true }),
+    ]);
+    animation.start();
+    return () => animation.stop();
+  }, [celebrate, glow]);
+
   const sorted = [...players].sort((a, b) => POSITION_ORDER[a.position] - POSITION_ORDER[b.position]);
-  const rows = ROW_ORDER.map((position) => ({
-    position,
-    players: sorted.filter((player) => player.position === position),
-  })).filter((row) => row.players.length > 0);
   const missing = Math.max(0, 7 - players.length);
+
+  let placeholdersLeft = missing;
+  const rows = ROW_ORDER.map((position) => {
+    const rowPlayers = sorted.filter((player) => player.position === position);
+    let placeholders = 0;
+    if (players.length > 0 && placeholdersLeft > 0) {
+      placeholders = Math.min(placeholdersLeft, Math.max(0, SQUAD_TARGET_FORMATION[position] - rowPlayers.length));
+      placeholdersLeft -= placeholders;
+    }
+    return { position, players: rowPlayers, placeholders };
+  }).filter((row) => row.players.length > 0 || row.placeholders > 0);
+
+  const hasScores = Boolean(scores && Object.keys(scores).length > 0);
 
   return (
     <LinearGradient colors={['#1B5637', '#123B26', '#0B2719']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.pitch}>
@@ -101,6 +189,16 @@ export function Pitch({
         <Rect x="118" y="386" width="64" height="24" fill="none" stroke={colors.text} strokeWidth="2" opacity={0.25} />
       </Svg>
 
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.celebrationGlow, { opacity: glow }]}
+      >
+        <View style={styles.celebrationBadge}>
+          <Ionicons name="checkmark-circle" size={16} color={colors.bgDeep} />
+          <Text style={styles.celebrationText}>Kadron hazır</Text>
+        </View>
+      </Animated.View>
+
       <View style={styles.rows}>
         {rows.length === 0 ? (
           <View style={styles.emptyPitch}>
@@ -108,7 +206,7 @@ export function Pitch({
               <Ionicons name="shirt-outline" size={30} color={colors.gold} />
             </View>
             <Text style={styles.emptyTitle}>Saha boş</Text>
-            <Text style={styles.emptyText}>Aşağıdaki havuzdan 7 futbolcu seçerek takımını kur.</Text>
+            <Text style={styles.emptyText}>{emptyMessage}</Text>
           </View>
         ) : (
           rows.map((row) => (
@@ -117,16 +215,27 @@ export function Pitch({
                 <Text style={styles.rowLabel}>{positionLabel(row.position)}</Text>
               </View>
               <View style={styles.rowPlayers}>
-                {row.players.map((player) => (
-                  <PlayerChip
-                    key={player.id}
-                    player={player}
-                    isCaptain={captainId === player.id}
-                    editable={editable}
-                    onRemove={onRemove}
-                    onCaptain={onCaptain}
-                    onOpen={onOpen}
-                  />
+                {row.players.map((player) => {
+                  const hasPoints = hasScores && scores !== null && scores !== undefined && Object.prototype.hasOwnProperty.call(scores, player.id);
+                  return (
+                    <PlayerChip
+                      key={player.id}
+                      player={player}
+                      isCaptain={captainId === player.id}
+                      editable={editable}
+                      captainEditable={captainEditable}
+                      onRemove={onRemove}
+                      onCaptain={onCaptain}
+                      onOpen={onOpen}
+                      hasPoints={hasPoints}
+                      points={hasPoints ? Number(scores?.[player.id] ?? 0) : null}
+                      shared={shared.has(player.id)}
+                      highlightLabel={highlightLabel}
+                    />
+                  );
+                })}
+                {Array.from({ length: row.placeholders }).map((_, index) => (
+                  <EmptySlot key={`empty-${row.position}-${index}`} position={row.position} />
                 ))}
               </View>
             </View>
@@ -150,10 +259,34 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(57,216,120,0.35)',
     paddingHorizontal: spacing.xs,
     paddingVertical: spacing.sm,
-    minHeight: 380,
+    minHeight: 430,
     overflow: 'hidden',
   },
-  rows: { flex: 1, justifyContent: 'space-around', gap: spacing.sm },
+  celebrationGlow: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: radius.xl,
+    borderWidth: 3,
+    borderColor: colors.gold,
+    backgroundColor: 'rgba(216,180,90,0.10)',
+    alignItems: 'center',
+    paddingTop: spacing.xs,
+    zIndex: 2,
+  },
+  celebrationBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: colors.gold,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+  },
+  celebrationText: { fontFamily: font.bodyMedium, fontWeight: '800', fontSize: 12.5, color: colors.bgDeep },
+  rows: { flex: 1, justifyContent: 'space-around', gap: spacing.xs },
   emptyPitch: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.xxl, paddingHorizontal: spacing.xl },
   emptyIcon: {
     width: 64,
@@ -176,27 +309,28 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     marginBottom: 4,
   },
-  rowLabel: { fontFamily: font.bodyMedium, fontSize: 8.5, letterSpacing: 1, color: 'rgba(246,245,238,0.72)', textTransform: 'uppercase' },
+  rowLabel: { fontFamily: font.bodyMedium, fontSize: 9.5, letterSpacing: 0.9, color: 'rgba(246,245,238,0.78)', textTransform: 'uppercase' },
   rowPlayers: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 5, width: '100%' },
   chip: {
-    width: 74,
-    minHeight: 84,
+    width: 78,
+    minHeight: 100,
     borderRadius: radius.md,
     backgroundColor: 'rgba(7,16,11,0.9)',
     borderWidth: 1,
     borderColor: 'rgba(216,180,90,0.36)',
-    paddingHorizontal: 4,
-    paddingTop: 4,
+    paddingHorizontal: 3,
+    paddingTop: 3,
     paddingBottom: 5,
     alignItems: 'center',
   },
   chipCaptain: { borderColor: colors.gold, backgroundColor: 'rgba(31,43,22,0.96)' },
-  chipTop: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 24 },
+  chipShared: { borderColor: colors.green, borderWidth: 2 },
+  chipTop: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 22 },
   jersey: { fontFamily: font.displayBold, fontSize: 12, color: colors.goldSoft, minWidth: 22, textAlign: 'left', paddingLeft: 2 },
   captainButton: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     backgroundColor: colors.surfaceHigh,
     borderWidth: 1,
     borderColor: 'rgba(216,180,90,0.45)',
@@ -204,12 +338,52 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   captainButtonActive: { backgroundColor: colors.gold, borderColor: colors.gold },
-  captainLetter: { fontFamily: font.bodyMedium, fontWeight: '800', fontSize: 12, color: colors.gold },
-  chipName: { fontFamily: font.bodyMedium, fontWeight: '700', fontSize: 10.5, lineHeight: 14, color: colors.text, textAlign: 'center', marginTop: 1 },
-  chipPos: { fontFamily: font.body, fontSize: 8.5, lineHeight: 12, color: 'rgba(246,245,238,0.65)', textAlign: 'center' },
-  captainTag: { fontFamily: font.bodyMedium, fontWeight: '800', fontSize: 7.5, letterSpacing: 0.8, color: colors.gold, marginTop: 2 },
+  chipBody: { alignItems: 'center' },
+  chipName: { fontFamily: font.bodyMedium, fontWeight: '700', fontSize: 11.5, lineHeight: 14, color: colors.text, textAlign: 'center', marginTop: 2 },
+  chipPos: { fontFamily: font.body, fontSize: 9.5, lineHeight: 12, color: 'rgba(246,245,238,0.72)', textAlign: 'center' },
+  captainTagRow: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 2 },
+  captainTag: { fontFamily: font.bodyMedium, fontWeight: '800', fontSize: 8, letterSpacing: 0.6, color: colors.gold },
+  sharedTag: {
+    marginTop: 2,
+    backgroundColor: colors.greenBg,
+    borderRadius: radius.pill,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+  },
+  sharedTagText: { fontFamily: font.bodyMedium, fontWeight: '800', fontSize: 8, color: colors.green },
+  pointsBadge: {
+    marginTop: 3,
+    backgroundColor: colors.goldBg,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: 'rgba(216,180,90,0.35)',
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+  },
+  pointsText: { fontFamily: font.bodyMedium, fontWeight: '800', fontSize: 10.5, color: colors.goldSoft },
   removeButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 3, paddingVertical: 2, paddingHorizontal: 4, minHeight: 20 },
-  removeText: { fontFamily: font.bodyMedium, fontSize: 9, color: colors.danger, marginLeft: 1, fontWeight: '600' },
+  removeText: { fontFamily: font.bodyMedium, fontSize: 10, color: colors.danger, marginLeft: 1, fontWeight: '700' },
+  emptySlot: {
+    width: 78,
+    minHeight: 88,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: 'rgba(246,245,238,0.22)',
+    backgroundColor: 'rgba(7,16,11,0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  emptySlotCircle: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(7,16,11,0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptySlotText: { fontFamily: font.bodyMedium, fontSize: 10, color: 'rgba(246,245,238,0.42)', marginTop: 4, fontWeight: '600' },
   missingRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -220,5 +394,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: 5,
   },
-  missingText: { fontFamily: font.bodyMedium, fontSize: 11.5, color: colors.goldSoft, marginLeft: 5, fontWeight: '600' },
+  missingText: { fontFamily: font.bodyMedium, fontSize: 12.5, color: colors.goldSoft, marginLeft: 5, fontWeight: '600' },
 });

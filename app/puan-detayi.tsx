@@ -8,10 +8,10 @@ import {
   EmptyState,
   ErrorState,
   GradientCard,
-  LoadingState,
   OfflineNotice,
   PlayerAvatar,
   Screen,
+  SkeletonCards,
   StackHeader,
 } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
@@ -89,7 +89,7 @@ export default function PointBreakdownScreen() {
     return (
       <Screen>
         {header}
-        <LoadingState message="Puan detayın hazırlanıyor..." />
+        <SkeletonCards count={4} />
       </Screen>
     );
   }

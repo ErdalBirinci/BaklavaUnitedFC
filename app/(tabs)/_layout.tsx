@@ -84,5 +84,5 @@ const styles = StyleSheet.create({
   tab: { flex: 1, alignItems: 'center', justifyContent: 'flex-start', minHeight: 52, paddingHorizontal: 2 },
   iconWrap: { width: 40, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   iconWrapActive: { backgroundColor: colors.gold },
-  label: { marginTop: 3, color: colors.muted, fontSize: 9.5, lineHeight: 12, fontFamily: font.bodyMedium, fontWeight: '600', textAlign: 'center' },
+  label: { marginTop: 3, color: colors.muted, fontSize: 10.5, lineHeight: 13, fontFamily: font.bodyMedium, fontWeight: '600', textAlign: 'center' },
 });

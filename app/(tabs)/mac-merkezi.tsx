@@ -11,12 +11,12 @@ import {
   EmptyState,
   ErrorState,
   IconButton,
-  LoadingState,
   Notice,
   OfflineNotice,
   PlayerAvatar,
   Screen,
   SectionTitle,
+  SkeletonCards,
 } from '@/components/ui';
 import { Countdown } from '@/components/Countdown';
 import { useAuth } from '@/context/AuthContext';
@@ -147,7 +147,7 @@ export default function MatchCenterScreen() {
     return (
       <Screen>
         {header}
-        <LoadingState message="Maçlar yükleniyor..." />
+        <SkeletonCards count={4} />
       </Screen>
     );
   }
@@ -178,7 +178,7 @@ export default function MatchCenterScreen() {
     return (
       <Screen>
         {header}
-        <LoadingState message="Maç seçiliyor..." />
+        <SkeletonCards count={2} />
       </Screen>
     );
   }
@@ -550,9 +550,9 @@ const styles = StyleSheet.create({
   statRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
   statRowBorder: { borderBottomWidth: 1, borderBottomColor: colors.borderSoft },
   sideBadge: { width: 36, height: 28, borderRadius: 8, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginRight: spacing.xs },
-  sideText: { fontFamily: font.bodyMedium, fontWeight: '800', fontSize: 9.5, letterSpacing: 0.4 },
+  sideText: { fontFamily: font.bodyMedium, fontWeight: '800', fontSize: 10.5, letterSpacing: 0.4 },
   officialBlock: { marginTop: spacing.xs, padding: spacing.sm, borderRadius: radius.md, borderWidth: 1, borderColor: colors.borderSoft, backgroundColor: 'rgba(7,16,11,0.35)' },
   officialTeamHead: { flexDirection: 'row', alignItems: 'center' },
   officialSideBadge: { paddingHorizontal: 6, paddingVertical: 3, borderRadius: 6, borderWidth: 1 },
-  officialSideText: { fontFamily: font.bodyMedium, fontWeight: '800', fontSize: 8.5, letterSpacing: 0.4 },
+  officialSideText: { fontFamily: font.bodyMedium, fontWeight: '800', fontSize: 10, letterSpacing: 0.4 },
 });

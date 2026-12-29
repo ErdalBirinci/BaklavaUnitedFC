@@ -74,8 +74,8 @@ export const type = {
   h3: { fontFamily: font.bodyMedium, fontSize: 16, lineHeight: 22, color: colors.text, fontWeight: '700' } as TextStyle,
   body: { fontFamily: font.body, fontSize: 15, lineHeight: 22, color: colors.text } as TextStyle,
   bodyMuted: { fontFamily: font.body, fontSize: 14, lineHeight: 21, color: colors.muted } as TextStyle,
-  small: { fontFamily: font.body, fontSize: 12, lineHeight: 17, color: colors.muted } as TextStyle,
-  label: { fontFamily: font.bodyMedium, fontSize: 11, lineHeight: 15, color: colors.muted, letterSpacing: 1.2, textTransform: 'uppercase', fontWeight: '700' } as TextStyle,
+  small: { fontFamily: font.body, fontSize: 13, lineHeight: 18, color: colors.muted } as TextStyle,
+  label: { fontFamily: font.bodyMedium, fontSize: 11.5, lineHeight: 16, color: colors.muted, letterSpacing: 1.1, textTransform: 'uppercase', fontWeight: '700' } as TextStyle,
   statistic: { fontFamily: font.displayBold, fontSize: 28, lineHeight: 34, color: colors.gold } as TextStyle,
   button: { fontFamily: font.bodyMedium, fontSize: 15, lineHeight: 20, fontWeight: '700', letterSpacing: 0.2 } as TextStyle,
 };

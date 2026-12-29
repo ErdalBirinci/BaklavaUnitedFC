@@ -8,11 +8,11 @@ import {
   EmptyState,
   ErrorState,
   Input,
-  LoadingState,
   OfflineNotice,
   PlayerAvatar,
   Screen,
   SectionTitle,
+  SkeletonCards,
   StackHeader,
   type IconName,
 } from '@/components/ui';
@@ -183,7 +183,7 @@ export default function PlayersScreen() {
     <Screen>
       <StackHeader title="Oyuncu İstatistikleri" subtitle={data?.season?.name ?? 'Sezon analitiği'} />
       {!data && loading ? (
-        <LoadingState message="Oyuncu istatistikleri yükleniyor..." />
+        <SkeletonCards count={4} />
       ) : !data ? (
         <ErrorState message={error ?? 'Oyuncu istatistikleri yüklenemedi.'} onRetry={() => refresh().catch(() => undefined)} />
       ) : (
