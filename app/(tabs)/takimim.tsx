@@ -498,7 +498,7 @@ export default function TeamScreen() {
               style={{ marginTop: spacing.xs }}
             />
             <Text style={styles.saveNote}>
-              Kadronu tamamladığında 7 futbolcu ve 1 kaptan kilitlenmeden önce istediğin kadar değiştirebilirsin. Tamamlanmayan kadrolar için puan verilmez.
+Resmi kadroların açıklanmasını beklemeden 26 aktif oyuncu arasından 7 futbolcu ve 1 kaptan seç. Kadronu Perşembe 15.00'a kadar değiştirebilir, bu süre dolmadan onaylayabilirsin. Tamamlanmayan kadrolar için puan verilmez.
             </Text>
 
             <SectionTitle

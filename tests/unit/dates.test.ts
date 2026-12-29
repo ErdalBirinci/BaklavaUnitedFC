@@ -13,28 +13,30 @@ import { isValidEmail, normalizeInviteCode, validateFullName, validateInviteCode
 
 describe('kadro son tarihi (Europe/Helsinki)', () => {
   it('kış saati: Cuma maçının son tarihi Perşembe 15:00 Helsinki (UTC+2) = 13:00 UTC', () => {
-    const matchDate = new Date('2026-01-09T18:00:00Z'); // Friday 20:00 Helsinki
+    const matchDate = new Date('2026-01-09T19:00:00Z'); // Friday 21:00 Helsinki
     const deadline = rosterDeadlineForMatch(matchDate);
     expect(deadline.toISOString()).toBe('2026-01-08T13:00:00.000Z');
   });
 
   it('yaz saati: Cuma maçının son tarihi Perşembe 15:00 Helsinki (UTC+3) = 12:00 UTC', () => {
-    const matchDate = new Date('2026-07-10T17:00:00Z'); // Friday 20:00 Helsinki
+    const matchDate = new Date('2026-07-10T18:00:00Z'); // Friday 21:00 Helsinki
     const deadline = rosterDeadlineForMatch(matchDate);
     expect(deadline.toISOString()).toBe('2026-07-09T12:00:00.000Z');
   });
 
   it('yaz saati geçiş haftasında doğru saat dilimini kullanır', () => {
     // DST starts Sunday 29 March 2026; Friday 27 March is still winter time (UTC+2).
-    const before = rosterDeadlineForMatch(new Date('2026-03-27T18:00:00Z'));
+    const before = rosterDeadlineForMatch(new Date('2026-03-27T19:00:00Z'));
     expect(before.toISOString()).toBe('2026-03-26T13:00:00.000Z');
     // Friday 3 April 2026 is summer time (UTC+3).
-    const after = rosterDeadlineForMatch(new Date('2026-04-03T17:00:00Z'));
+    const after = rosterDeadlineForMatch(new Date('2026-04-03T18:00:00Z'));
     expect(after.toISOString()).toBe('2026-04-02T12:00:00.000Z');
   });
 
   it('Cuma olmayan maç gününü reddeder', () => {
     expect(() => rosterDeadlineForMatch(new Date('2026-01-08T18:00:00Z'))).toThrow(/Cuma/);
+    expect(() => rosterDeadlineForMatch(new Date('2026-01-09T18:00:00Z'))).toThrow(/21\.00-22\.00/);
+    expect(() => rosterDeadlineForMatch(new Date('2026-01-09T20:01:00Z'))).toThrow(/21\.00-22\.00/);
     expect(() => rosterDeadlineForMatch(new Date('invalid'))).toThrow();
   });
 
@@ -61,14 +63,14 @@ describe('kadro son tarihi (Europe/Helsinki)', () => {
   });
 
   it('Helsinki yerel tarih/saatini doğru UTC anına çevirir', () => {
-    expect(helsinkiDateTimeToDate('09.01.2026', '20:00')?.toISOString()).toBe('2026-01-09T18:00:00.000Z');
-    expect(helsinkiDateTimeToDate('10.07.2026', '20:00')?.toISOString()).toBe('2026-07-10T17:00:00.000Z');
-    expect(helsinkiDateTimeToDate('geçersiz', '20:00')).toBeNull();
+    expect(helsinkiDateTimeToDate('09.01.2026', '21:00')?.toISOString()).toBe('2026-01-09T19:00:00.000Z');
+    expect(helsinkiDateTimeToDate('10.07.2026', '21:00')?.toISOString()).toBe('2026-07-10T18:00:00.000Z');
+    expect(helsinkiDateTimeToDate('geçersiz', '21:00')).toBeNull();
   });
 
   it('UTC anını Helsinki tarih/saat girişlerine böler', () => {
-    const inputs = dateToHelsinkiInputs('2026-07-10T17:00:00.000Z');
-    expect(inputs).toEqual({ date: '10.07.2026', time: '20:00' });
+    const inputs = dateToHelsinkiInputs('2026-07-10T18:00:00.000Z');
+    expect(inputs).toEqual({ date: '10.07.2026', time: '21:00' });
     expect(APP_TIMEZONE).toBe('Europe/Helsinki');
   });
 });

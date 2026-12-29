@@ -13,6 +13,10 @@ export function rosterDeadlineForMatch(matchDate: Date): Date {
   if (isoWeekday !== 5) {
     throw new Error('Maç günü Cuma olmalıdır.');
   }
+  const localTime = formatInTimeZone(matchDate, APP_TIMEZONE, 'HH:mm');
+  if (localTime < '21:00' || localTime > '22:00') {
+    throw new Error('Maç saati Cuma günü 21.00-22.00 arasında olmalıdır (Helsinki saati).');
+  }
   const thursday = subDays(parseISO(localDate), 1);
   const thursdayIso = `${thursday.getFullYear()}-${String(thursday.getMonth() + 1).padStart(2, '0')}-${String(thursday.getDate()).padStart(2, '0')}`;
   return fromZonedTime(`${thursdayIso} 15:00:00`, APP_TIMEZONE);

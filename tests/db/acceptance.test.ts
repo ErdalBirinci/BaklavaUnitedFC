@@ -83,7 +83,7 @@ function futureFridays(count: number): Date[] {
     const candidate = new Date(now + offset * 86400000);
     if (formatInTimeZone(candidate, TIMEZONE, 'i') !== '5') continue;
     const localDate = formatInTimeZone(candidate, TIMEZONE, 'yyyy-MM-dd');
-    const matchDate = fromZonedTime(`${localDate}T20:00:00`, TIMEZONE);
+    const matchDate = fromZonedTime(`${localDate}T21:00:00`, TIMEZONE);
     const thursday = format(addDays(parseISO(localDate), -1), 'yyyy-MM-dd');
     const deadline = fromZonedTime(`${thursday}T15:00:00`, TIMEZONE);
     if (matchDate.getTime() > now && deadline.getTime() > now + 10 * 60000) result.push(matchDate);

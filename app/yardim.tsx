@@ -12,7 +12,7 @@ interface FaqItem {
 const FAQ_ITEMS: FaqItem[] = [
   {
     question: 'Kadromu ne zamana kadar değiştirebilirim?',
-    answer: 'Her hafta Perşembe günü saat 15:00’a (Helsinki saati) kadar kadronu kaydedebilir, futbolcu ve kaptan değişikliklerini yapabilirsin. Süre dolduğunda sistem kadronu otomatik olarak kilitler.',
+    answer: 'Her hafta Perşembe günü saat 15:00’a (Helsinki saati) kadar kadronu kaydedebilir, futbolcu ve kaptan değişikliklerini yapabilir ve kadronu onaylayabilirsin. Süre dolduğunda sistem kadronu otomatik olarak kilitler.'
   },
   {
     question: 'Aynı futbolcuyu başka bir yönetici de seçebilir mi?',
@@ -52,7 +52,15 @@ const FAQ_ITEMS: FaqItem[] = [
   },
   {
     question: 'Hesabımı nasıl kapatırım?',
-    answer: 'Profilim ekranındaki “Hesabımı Devre Dışı Bırak” bölümünden şifreni doğrulayarak hesabını kapatabilirsin. Hesabın lige erişimini kaybeder; yeniden açmak için lig yöneticisiyle iletişime geçmen gerekir. Geçmiş kadroların ve puanların korunur.',
+    answer: 'Profilim ekranındaki “Hesabımı Devre Dışı Bırak” bölümünden hesabını kapatabilirsin. Hesabın lige erişimini kaybeder; yeniden açmak için lig yöneticisiyle iletişime geçmen gerekir. Geçmiş kadroların ve puanların korunur.',
+  },
+  {
+    question: 'Resmi kadrolar açıklanmadan kadro oluşturabilir miyim?',
+    answer: 'Evet. Resmi kadroların açıklanmasını beklemen gerekmez. Mevcut listedeki 26 aktif oyuncu arasından 7 kişilik kadronu oluşturup Perşembe 15.00’a (Helsinki) kadar onaylayabilirsin.',
+  },
+  {
+    question: 'Maçlar ne zaman oynanır?',
+    answer: 'Maçlar Cuma akşamı 21.00-22.00 arasında (Helsinki saati) oynanır.',
   },
 ];
 
@@ -61,11 +69,11 @@ const SECTION_CARDS: Array<{ icon: IconName; title: string; lines: string[] }> =
     icon: 'phone-portrait-outline',
     title: 'Nasıl Oynanır?',
     lines: [
-      '1. Davet kodunla kayıt ol ve lige katıl.',
-      '2. Her hafta 26 gerçek futbolcudan tam 7 tanesini seç.',
+      '1. Giriş kodunla giriş yap ve lige katıl.',
+      '2. Resmi kadroları beklemeden her hafta mevcut 26 aktif futbolcudan tam 7 tanesini seç.',
       '3. Kadrondan bir futbolcuyu kaptan yap.',
       '4. Kadronu Perşembe 15:00’a (Helsinki) kadar tamamla.',
-      '5. Cuma maçı sonrası yönetici istatistikleri onayladığında puanlarını, sıralamanı ve ödülleri gör.',
+      '5. Cuma 21.00-22.00 arasında oynanan maç sonrası yönetici istatistikleri onayladığında puanlarını, sıralamanı ve ödülleri gör.',
     ],
   },
   {
@@ -105,7 +113,7 @@ const SECTION_CARDS: Array<{ icon: IconName; title: string; lines: string[] }> =
     icon: 'shield-checkmark-outline',
     title: 'Hesap ve Güvenlik',
     lines: [
-      'Lige katılım yalnızca davet koduyladır. Her hesap bir gerçek futbolcu profiliyle eşleşir.',
+      'Lige katılım yalnızca giriş koduyladır. Her hesap bir gerçek futbolcu profiliyle eşleşir.',
       'Yönetici rolü yalnızca yetkili yönetici tarafından verilir; rol yükseltme işlemleri sunucu tarafından denetlenir.',
       'Kadro, istatistik ve puan kayıtları istemciden doğrudan değiştirilemez; tüm yazma işlemleri yetkili sunucu fonksiyonlarından geçer.',
       'Oturumun cihazında güvenli biçimde saklanır. Çıkış yaptığında push bildirim anahtarın devre dışı bırakılır.',

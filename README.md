@@ -9,10 +9,11 @@ The app is **not published on Google Play or the App Store**. It is distributed 
 ## What is included
 
 - Code-only login with one persistent 10-character login code per player (26 players and the admin's linked player). Codes live in `public.login_codes`, are visible and copyable in the admin Users screen, and are exchanged for a Supabase session by the `code-login` Edge Function. The session stays on the device, so the code is not asked again. Each account is linked 1:1 to a real player profile.
-- 7-player squads with 1 captain (1.5x multiplier). Any mix of positions is allowed; positions are visual only.
-- Roster deadline every **Thursday 15:00:00 Europe/Helsinki**, calculated on the server and mirrored in the client. Incomplete squads score 0; there is no auto-fill. Admin can reopen the window only with a written reason, and every reopen is audited.
+- 7-player squads with 1 captain (1.5x multiplier) built directly from the active 26-player list; users do not wait for official squads to be announced. Any mix of positions is allowed; positions are visual only.
+- Matches are played on Friday evening between **21:00 and 22:00 Europe/Helsinki** (enforced by the match admin RPC and form).
+- Roster deadline every **Thursday 15:00:00 Europe/Helsinki**, calculated on the server and mirrored in the client. Users must approve their 7-player squad by then. Incomplete squads score 0; there is no auto-fill. Admin can reopen the window only with a written reason, and every reopen is audited.
 - Hidden rival squads and snapshots until lock; revealed teams after lock (complete, locked snapshots only).
-- Weekly official squads and scores: the admin assigns every player to Team A or Team B and enters the match score from the Resmi Kadrolar screen. Active members see the official lineups and score in the Resmi Kadrolar section even before approval; goals, assists and fantasy points stay hidden until the match is approved. Re-saving keeps goals/assists for players who stay on the same side when they still fit the score, and every save is audited.
+- Weekly official squads and scores: the admin assigns every player to Team A or Team B and enters the match score from the Resmi Kadrolar screen. Official squads are not a prerequisite for fantasy squad building; they are the results archive. Active members see the official lineups and score in the Resmi Kadrolar section even before approval; goals, assists and fantasy points stay hidden until the match is approved. Re-saving keeps goals/assists for players who stay on the same side when they still fit the score, and every save is audited.
 - Admin match and player-stat entry, approval, immutable versioned snapshots, automatic scoring, recalculation with retained history, shared-rank leaderboards, weekly awards.
 - Turkish in-app notifications and Expo push delivery (queued in the database and sent by a service-role-only Edge Function).
 - Permanent in-app account deletion with password + typed confirmation, available to managers, admins and deactivated accounts.
@@ -54,7 +55,7 @@ context/                AuthContext, NotificationContext
 lib/                    Supabase client, types, scoring mirror, date helpers, theme
 hooks/                  useQuery
 supabase/
-  migrations/           16 ordered SQL migrations (schema -> RLS -> views -> fixes -> account deletion -> official weekly lineups -> 26-player pool -> login codes)
+  migrations/           17 ordered SQL migrations (schema -> RLS -> views -> fixes -> account deletion -> official weekly lineups -> 26-player pool -> login codes -> Friday 21:00-22:00 match window)
   seed.sql              baseline league, season, 26 placeholder players
   functions/send-push/  Expo Push delivery Edge Function
   functions/code-login/ Exchanges a player login code for a Supabase session token hash

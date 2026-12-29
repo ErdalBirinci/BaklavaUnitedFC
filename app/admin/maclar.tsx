@@ -47,7 +47,7 @@ function nextFridayInputs(): { date: string; time: string } {
   for (let i = 1; i <= 8; i += 1) {
     const candidate = new Date(now + i * 86400000);
     if (isFridayInHelsinki(candidate)) {
-      return { date: formatTrDateInput(formatInTimeZone(candidate, APP_TIMEZONE, 'yyyy-MM-dd')), time: '20:00' };
+      return { date: formatTrDateInput(formatInTimeZone(candidate, APP_TIMEZONE, 'yyyy-MM-dd')), time: '21:00' };
     }
   }
   return dateToHelsinkiInputs(new Date(now + 7 * 86400000));
@@ -150,6 +150,11 @@ export default function AdminMatchesScreen() {
     }
     if (!isFridayInHelsinki(matchDate)) {
       setFormError('Maç günü Cuma olmalıdır (Helsinki saati). Lütfen bir Cuma tarihi girin.');
+      return;
+    }
+    const matchTime = formatInTimeZone(matchDate, APP_TIMEZONE, 'HH:mm');
+    if (matchTime < '21:00' || matchTime > '22:00') {
+      setFormError('Maç saati Cuma günü 21.00-22.00 arasında olmalıdır (Helsinki saati).');
       return;
     }
     if (matchDate.getTime() <= Date.now()) {
@@ -352,7 +357,7 @@ export default function AdminMatchesScreen() {
           <Notice
             tone="info"
             icon="calendar-outline"
-            message="Maçlar Cuma günü oynanır. Kadro son tarihi her maç için Cuma gününden önceki Perşembe 15:00 (Helsinki) olarak otomatik hesaplanır; yaz saati geçişleri dahil edilir."
+            message="Maçlar Cuma akşamı 21.00-22.00 arasında (Helsinki saati) oynanır. Kadro son tarihi her maç için Cuma gününden önceki Perşembe 15:00 (Helsinki) olarak otomatik hesaplanır; yaz saati geçişleri dahil edilir."
           />
         )}
 
@@ -445,7 +450,7 @@ export default function AdminMatchesScreen() {
         <SelectField label="Sezon" value={seasonId} options={seasonOptions} onChange={setSeasonId} disabled={formMode === 'edit'} helper={formMode === 'edit' ? 'Maçın sezonu sonradan değiştirilemez.' : undefined} />
         <Input label="Hafta Numarası" value={week} onChangeText={(value) => setWeek(value.replace(/[^0-9]/g, ''))} placeholder="1" keyboardType="number-pad" maxLength={2} icon="podium-outline" />
         <Input label="Maç Tarihi (GG.AA.YYYY)" value={dateInput} onChangeText={setDateInput} placeholder="Örn. 08.01.2027" keyboardType="numbers-and-punctuation" icon="calendar-outline" helper="Helsinki saatiyle bir Cuma günü." maxLength={10} />
-        <Input label="Maç Saati (SS:DD)" value={timeInput} onChangeText={setTimeInput} placeholder="20:00" keyboardType="numbers-and-punctuation" icon="time-outline" helper="Helsinki saati (24 saat)." maxLength={5} />
+        <Input label="Maç Saati (SS:DD)" value={timeInput} onChangeText={setTimeInput} placeholder="21:00" keyboardType="numbers-and-punctuation" icon="time-outline" helper="Helsinki saati (24 saat). Maçlar Cuma 21.00-22.00 arasında oynanır." maxLength={5} />
         {previewDeadline ? (
           <Notice tone="info" icon="lock-closed-outline" title="Kadro kilidi" message={`Bu maç için kadro son tarihi: ${previewDeadline}. Bu andan itibaren kadrolar kilitlenir.`} />
         ) : dateInput || timeInput ? (
