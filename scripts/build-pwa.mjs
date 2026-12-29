@@ -83,8 +83,17 @@ html = html.replace(
   '</body>',
   `  <script>
     if ('serviceWorker' in navigator) {
+      var hadController = Boolean(navigator.serviceWorker.controller);
+      var reloading = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (!hadController || reloading) return;
+        reloading = true;
+        window.location.reload();
+      });
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('${base}/sw.js', { scope: '${base}/' }).catch(function () {});
+        navigator.serviceWorker.register('${base}/sw.js', { scope: '${base}/', updateViaCache: 'none' }).then(function (registration) {
+          registration.update().catch(function () {});
+        }).catch(function () {});
       });
     }
   </script>
@@ -161,6 +170,22 @@ self.addEventListener('fetch', (event) => {
 
   // Let the browser load navigations from the network; the asset cache handles static files.
   if (request.mode === 'navigate') return;
+
+  const networkFirst = request.destination === 'script' || request.destination === 'style';
+  if (networkFirst) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(VERSION).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request)),
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(request).then((cached) => {
