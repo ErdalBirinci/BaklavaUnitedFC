@@ -49,6 +49,24 @@
         #root { max-width: 640px; }
       }
     </style>
+  
+    <script id="baklava-deeplink">
+      (function () {
+        try {
+          var raw = sessionStorage.getItem('baklava-deeplink');
+          if (!raw) return;
+          sessionStorage.removeItem('baklava-deeplink');
+          var entry = JSON.parse(raw);
+          var path = typeof entry === 'string' ? entry : entry.path;
+          var at = typeof entry === 'string' ? Date.now() : entry.at;
+          var base = '/BaklavaUnitedFC/app';
+          var onBase = location.pathname === base || location.pathname === base + '/';
+          if (typeof path !== 'string' || path.indexOf(base + '/') !== 0) return;
+          if (Math.abs(Date.now() - at) > 30000 || !onBase) return;
+          history.replaceState(null, '', path);
+        } catch (error) {}
+      })();
+    </script>
   </head>
 
   <body>

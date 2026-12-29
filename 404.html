@@ -14,8 +14,17 @@
       (function () {
         var path = window.location.pathname;
         var appBase = '/BaklavaUnitedFC/app';
-        var target = path.indexOf(appBase) === 0 ? appBase + '/' : '/BaklavaUnitedFC/';
-        window.location.replace(target);
+        if (path.indexOf(appBase + '/') === 0) {
+          try {
+            sessionStorage.setItem('baklava-deeplink', JSON.stringify({
+              path: path + window.location.search + window.location.hash,
+              at: Date.now()
+            }));
+          } catch (error) {}
+          window.location.replace(appBase + '/');
+          return;
+        }
+        window.location.replace('/BaklavaUnitedFC/');
       })();
     </script>
   </head>
