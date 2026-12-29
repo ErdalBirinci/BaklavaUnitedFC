@@ -47,13 +47,12 @@ function RootNavigator() {
 
     const inAuthGroup = segments[0] === '(auth)';
     const authScreen = inAuthGroup ? (segments[1] as string | undefined) : undefined;
-    const isPasswordReset = authScreen === 'sifre-sifirla';
     const isDeactivatedRoute = inAuthGroup && authScreen === 'devre-disi';
     const isAdminRoute = segments[0] === 'admin';
     let target: string | null = null;
 
     if (!session) {
-      if (!inAuthGroup || authScreen === 'davet' || authScreen === 'devre-disi') {
+      if (!inAuthGroup || authScreen === 'devre-disi') {
         target = '/(auth)/giris';
       }
     } else if (!profile) {
@@ -61,10 +60,10 @@ function RootNavigator() {
     } else if (profile.status === 'deactivated') {
       if (!isDeactivatedRoute) target = '/(auth)/devre-disi';
     } else if (profile.role === 'invited') {
-      const allowed = inAuthGroup && (authScreen === 'davet' || authScreen === 'eposta-dogrula' || isPasswordReset);
-      if (!allowed) target = '/(auth)/davet';
+      // Old invited accounts must sign in again with a login code.
+      if (!inAuthGroup) target = '/(auth)/giris';
     } else {
-      if (inAuthGroup && !isPasswordReset) {
+      if (inAuthGroup) {
         target = '/(tabs)';
       } else if (isAdminRoute && profile.role !== 'admin') {
         target = '/(tabs)';

@@ -23,6 +23,6 @@ export default function Index() {
     );
   }
   if (profile.status === 'deactivated') return <Redirect href="/(auth)/devre-disi" />;
-  if (profile.role === 'invited') return <Redirect href="/(auth)/davet" />;
+  if (profile.role === 'invited') return <Redirect href="/(auth)/giris" />;
   return <Redirect href="/(tabs)" />;
 }

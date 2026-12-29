@@ -6,8 +6,8 @@ import { Badge, Card, ErrorState, LoadingState, Notice, OfflineNotice, Screen, S
 import { useQuery } from '@/hooks/useQuery';
 import { supabase } from '@/lib/supabase';
 import { colors, font, radius, spacing, type } from '@/lib/theme';
-import type { AuditLogRow, Invitation, League, LeagueSettings, Match, Player, Profile, Season } from '@/lib/types';
-import { formatShortDateTimeTR, invitationStatus, matchStatusLabel, matchStatusTone, roleLabel } from '@/lib/format';
+import type { AuditLogRow, League, LeagueSettings, Match, Player, Profile, Season } from '@/lib/types';
+import { formatShortDateTimeTR, matchStatusLabel, matchStatusTone, roleLabel } from '@/lib/format';
 
 interface AdminOverviewData {
   league: League | null;
@@ -16,7 +16,6 @@ interface AdminOverviewData {
   profiles: Profile[];
   members: Array<{ user_id: string; is_active: boolean }>;
   players: Player[];
-  invitations: Invitation[];
   matches: Match[];
   logs: AuditLogRow[];
 }
@@ -24,18 +23,17 @@ interface AdminOverviewData {
 async function loadOverview(): Promise<AdminOverviewData> {
   const processed = await supabase.rpc('process_roster_deadlines');
   if (processed.error) throw processed.error;
-  const [leagueRes, settingsRes, seasonRes, profilesRes, membersRes, playersRes, invitationsRes, matchesRes, logsRes] = await Promise.all([
+  const [leagueRes, settingsRes, seasonRes, profilesRes, membersRes, playersRes, matchesRes, logsRes] = await Promise.all([
     supabase.from('leagues').select('*').limit(1).maybeSingle(),
     supabase.from('league_settings').select('*').limit(1).maybeSingle(),
     supabase.from('seasons').select('*').eq('is_active', true).limit(1).maybeSingle(),
     supabase.from('profiles').select('*').not('league_id', 'is', null),
     supabase.from('league_members').select('user_id, is_active'),
     supabase.from('players').select('*'),
-    supabase.from('invitations').select('*').order('created_at', { ascending: false }),
     supabase.from('matches').select('*, match_teams(*)').order('match_date', { ascending: false }),
     supabase.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(6),
   ]);
-  const results = [leagueRes, settingsRes, seasonRes, profilesRes, membersRes, playersRes, invitationsRes, matchesRes, logsRes];
+  const results = [leagueRes, settingsRes, seasonRes, profilesRes, membersRes, playersRes, matchesRes, logsRes];
   for (const result of results) {
     if (result.error) throw result.error;
   }
@@ -46,7 +44,6 @@ async function loadOverview(): Promise<AdminOverviewData> {
     profiles: (profilesRes.data ?? []) as Profile[],
     members: (membersRes.data ?? []) as Array<{ user_id: string; is_active: boolean }>,
     players: (playersRes.data ?? []) as Player[],
-    invitations: (invitationsRes.data ?? []) as Invitation[],
     matches: (matchesRes.data ?? []) as Match[],
     logs: (logsRes.data ?? []) as AuditLogRow[],
   };
@@ -69,10 +66,9 @@ export default function AdminOverviewScreen() {
   const modules = useMemo<ModuleDef[]>(() => {
     if (!data) return [];
     const pendingApproval = data.matches.filter((match) => match.status === 'pending_approval').length;
-    const pendingInvites = data.invitations.filter((inv) => invitationStatus(inv).key === 'pending').length;
     const statsWaiting = data.matches.filter((match) => ['rosters_locked', 'in_progress', 'stats_pending', 'pending_approval'].includes(match.status)).length;
     return [
-      { key: 'users', title: 'Kullanıcı Yönetimi', subtitle: 'Üyeler, roller ve davetler', icon: 'people-outline', route: '/admin/kullanicilar', badge: pendingInvites, badgeTone: 'warning' },
+      { key: 'users', title: 'Kullanıcı Yönetimi', subtitle: 'Üyeler, roller ve giriş kodları', icon: 'people-outline', route: '/admin/kullanicilar' },
       { key: 'players', title: 'Oyuncu Yönetimi', subtitle: '26 kişilik futbolcu havuzu', icon: 'shirt-outline', route: '/admin/oyuncular' },
       { key: 'matches', title: 'Haftalık Maçlar', subtitle: 'Maç oluştur, durum yönet', icon: 'calendar-outline', route: '/admin/maclar' },
       { key: 'official', title: 'Resmi Kadrolar', subtitle: 'Haftalık A/B kadrosu ve skor girişi', icon: 'clipboard-outline', route: '/admin/resmi-kadrolar' },
@@ -109,7 +105,6 @@ export default function AdminOverviewScreen() {
 
   const activeMembers = data.members.filter((member) => member.is_active).length;
   const activePlayers = data.players.filter((player) => player.is_active).length;
-  const pendingInvites = data.invitations.filter((inv) => invitationStatus(inv).key === 'pending').length;
   const completedMatches = data.matches.filter((match) => match.status === 'completed').length;
   const pendingApproval = data.matches.filter((match) => match.status === 'pending_approval').length;
   const upcoming = data.matches
@@ -143,7 +138,6 @@ export default function AdminOverviewScreen() {
         <View style={styles.statGrid}>
           <StatTile label="Aktif Üye" value={`${activeMembers}/25`} hint={`${data.profiles.length} kayıtlı hesap`} tone="gold" icon="people-outline" style={styles.statItem} />
           <StatTile label="Aktif Futbolcu" value={`${activePlayers}/26`} hint={`${data.players.length} toplam kayıt`} tone="green" icon="shirt-outline" style={styles.statItem} />
-          <StatTile label="Bekleyen Davet" value={String(pendingInvites)} hint="Kullanılmayı bekliyor" tone="warning" icon="ticket-outline" style={styles.statItem} />
           <StatTile label="Tamamlanan Maç" value={String(completedMatches)} hint={`${data.matches.length} toplam maç`} tone="info" icon="trophy-outline" style={styles.statItem} />
         </View>
 

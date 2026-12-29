@@ -211,7 +211,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
     try {
-      const keys = ['baklava:push-token', 'baklava:pending_invite'];
+      const keys = ['baklava:push-token'];
       if (userId) keys.push(PROFILE_CACHE_PREFIX + userId);
       await AsyncStorage.multiRemove(keys);
     } catch {
