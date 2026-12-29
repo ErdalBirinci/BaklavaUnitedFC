@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0B110D" />
+    <title>Baklava United FC</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #0B110D; color: #D8B45A; font-family: system-ui, sans-serif; }
+      body { display: grid; place-items: center; }
+      a { color: inherit; }
+    </style>
+    <script>
+      (function () {
+        var path = window.location.pathname;
+        var appBase = '/BaklavaUnitedFC/app';
+        var target = path.indexOf(appBase) === 0 ? appBase + '/' : '/BaklavaUnitedFC/';
+        window.location.replace(target);
+      })();
+    </script>
+  </head>
+  <body>
+    <p><a href="/BaklavaUnitedFC/">Baklava United FC</a></p>
+  </body>
+</html>

@@ -34,7 +34,11 @@
       status.textContent = 'Hazır';
       status.classList.add('is-ready');
     }
-    if (note) note.textContent = 'Bağlantı yeni sekmede açılır.';
+    if (note) {
+      note.textContent = key === 'ios'
+        ? 'Safari\'de açılır; Paylaş menüsünden Ana Ekrana Ekle.'
+        : 'Bağlantı yeni sekmede açılır.';
+    }
   });
 
   // Optional web link.
