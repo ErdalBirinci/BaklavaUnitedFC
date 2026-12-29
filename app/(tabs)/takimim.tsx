@@ -333,7 +333,7 @@ export default function TeamScreen() {
         : 'Kadron hazır. Tamamlayabilir veya taslak olarak kaydedebilirsin.';
 
   const draftDisabled = saving !== null || !dirty || selected.length === 0;
-  const submitDisabled = saving !== null || !submitValidation.valid || (!dirty && teamStatus === 'submitted');
+  const submitDisabled = saving !== null || (!dirty && teamStatus === 'submitted');
   const revealed = ['rosters_locked', 'in_progress', 'stats_pending', 'pending_approval', 'completed', 'postponed', 'cancelled'].includes(match.status);
 
   return (
