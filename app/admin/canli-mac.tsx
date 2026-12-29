@@ -149,18 +149,18 @@ export default function AdminLiveMatchScreen() {
     return map;
   }, [data?.players]);
 
+  const baseScoreA = selectedMatch?.match_teams?.find((team) => team.side === 'A')?.score ?? null;
+  const baseScoreB = selectedMatch?.match_teams?.find((team) => team.side === 'B')?.score ?? null;
+
   useEffect(() => {
     if (!selectedMatch || scoreDirty) return;
     const override = scoreOverrides[selectedMatch.id];
-    const teams = selectedMatch.match_teams ?? [];
-    const baseA = teams.find((team) => team.side === 'A')?.score ?? null;
-    const baseB = teams.find((team) => team.side === 'B')?.score ?? null;
-    const a = override ? override.A : baseA;
-    const b = override ? override.B : baseB;
+    const a = override ? override.A : baseScoreA;
+    const b = override ? override.B : baseScoreB;
     setScoreA(a != null ? String(a) : '');
     setScoreB(b != null ? String(b) : '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedMatch?.id, scoreOverrides, scoreDirty]);
+  }, [selectedMatch?.id, baseScoreA, baseScoreB, scoreOverrides, scoreDirty]);
 
   const selectMatch = (matchId: string) => {
     if (matchId === selectedId) return;
